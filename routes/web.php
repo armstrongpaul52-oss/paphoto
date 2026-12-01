@@ -2,10 +2,26 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+Route::livewire('/', 'pages::home')->name('home');
+Route::livewire('galleries/{gallery}', 'pages::galleries.show')->name('galleries.show');
+Route::livewire('about', 'pages::about')->name('about');
+Route::livewire('contact', 'pages::contact')->name('contact');
+Route::livewire('favorites', 'pages::favorites')->name('favorites');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
+    Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 });
+
+Route::middleware(['auth', 'verified', 'can:access-admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::livewire('/', 'pages::admin.dashboard')->name('dashboard');
+        Route::livewire('photos', 'pages::admin.photos.index')->name('photos.index');
+        Route::livewire('photos/upload', 'pages::admin.photos.upload')->name('photos.upload');
+        Route::livewire('photos/{photo}/edit', 'pages::admin.photos.edit')->name('photos.edit');
+        Route::livewire('galleries', 'pages::admin.galleries.index')->name('galleries.index');
+        Route::livewire('notifications', 'pages::admin.notifications')->name('notifications.index');
+    });
 
 require __DIR__.'/settings.php';

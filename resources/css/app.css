@@ -64,3 +64,120 @@ select:focus[data-flux-control] {
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
+
+/*
+ * PhotoSwipe lightbox: details of the image (title, description, camera
+ * settings) and the rating and favourite controls along the bottom.
+ */
+.pswp__photo-bar {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 3.5rem 1.25rem 1.25rem;
+    color: #fff;
+    background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.55) 60%, transparent);
+    pointer-events: none;
+}
+
+@media (min-width: 48rem) {
+    .pswp__photo-bar {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 2rem;
+        padding-inline: 2rem;
+    }
+}
+
+.pswp__photo-details {
+    display: grid;
+    gap: 0.25rem;
+    max-width: 48rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.pswp__photo-details .pswp-caption-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.pswp__photo-details .pswp-caption-description {
+    color: rgb(255 255 255 / 0.85);
+}
+
+.pswp__photo-details .pswp-caption-exif {
+    font-size: 0.75rem;
+    color: rgb(255 255 255 / 0.65);
+}
+
+.pswp__photo-details .pswp-caption-sku {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.6875rem;
+    letter-spacing: 0.05em;
+    color: rgb(255 255 255 / 0.5);
+}
+
+.pswp__photo-details span {
+    display: block;
+}
+
+.pswp__photo-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.75rem;
+    pointer-events: auto;
+}
+
+.pswp__stars {
+    display: flex;
+    align-items: center;
+}
+
+.pswp__star,
+.pswp__favorite {
+    display: grid;
+    place-items: center;
+    padding: 0.25rem;
+    color: rgb(255 255 255 / 0.4);
+    cursor: pointer;
+    transition: color 150ms, transform 150ms;
+}
+
+.pswp__star svg,
+.pswp__favorite svg {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.pswp__star:hover,
+.pswp__favorite:hover {
+    transform: scale(1.12);
+}
+
+.pswp__star[data-active] {
+    color: #fbbf24;
+}
+
+.pswp__favorite[aria-pressed='true'] {
+    color: #fb7185;
+}
+
+.pswp__rating-summary {
+    font-size: 0.75rem;
+    color: rgb(255 255 255 / 0.7);
+}
+
+/* FilePond follows the site's light and dark appearance. */
+.dark .filepond--panel-root {
+    background-color: var(--color-zinc-800);
+}
+
+.dark .filepond--drop-label {
+    color: var(--color-zinc-300);
+}

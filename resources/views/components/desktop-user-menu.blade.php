@@ -19,6 +19,16 @@
         </div>
         <flux:menu.separator />
         <flux:menu.radio.group>
+            @can('access-admin')
+                <flux:menu.item :href="route('admin.dashboard')" icon="squares-2x2" wire:navigate>
+                    {{ __('Admin') }}
+                </flux:menu.item>
+            @endcan
+
+            <flux:menu.item :href="route('favorites')" icon="heart" wire:navigate>
+                {{ __('Favourites') }}
+            </flux:menu.item>
+
             <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
                 {{ __('Settings') }}
             </flux:menu.item>

@@ -6,14 +6,46 @@
     <body class="min-h-screen bg-white dark:bg-zinc-800">
         <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:sidebar.header>
-                <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
+                <x-app-logo :sidebar="true" href="{{ route('home') }}" wire:navigate />
                 <flux:sidebar.collapse class="lg:hidden" />
             </flux:sidebar.header>
 
             <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+                @can('access-admin')
+                    <flux:sidebar.group :heading="__('Admin')" class="grid">
+                        <flux:sidebar.item icon="chart-bar" :href="route('admin.dashboard')" :current="request()->routeIs('admin.dashboard')" wire:navigate>
+                            {{ __('Overview') }}
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item icon="photo" :href="route('admin.photos.index')" :current="request()->routeIs('admin.photos.index', 'admin.photos.edit')" wire:navigate>
+                            {{ __('Images') }}
+                        </flux:sidebar.item>
+
+                        {{-- A full page load on purpose: the FilePond scripts of the upload page must be ready before it starts. --}}
+                        <flux:sidebar.item icon="arrow-up-tray" :href="route('admin.photos.upload')" :current="request()->routeIs('admin.photos.upload')">
+                            {{ __('Upload') }}
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item icon="squares-2x2" :href="route('admin.galleries.index')" :current="request()->routeIs('admin.galleries.index')" wire:navigate>
+                            {{ __('Galleries') }}
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item
+                            icon="bell"
+                            :href="route('admin.notifications.index')"
+                            :current="request()->routeIs('admin.notifications.index')"
+                            :badge="($unread ?? 0) > 0 ? $unread : null"
+                            badge-color="rose"
+                            wire:navigate
+                        >
+                            {{ __('Notifications') }}
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endcan
+
+                <flux:sidebar.group :heading="__('Account')" class="grid">
+                    <flux:sidebar.item icon="heart" :href="route('favorites')" :current="request()->routeIs('favorites')" wire:navigate>
+                        {{ __('Favourites') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
@@ -21,12 +53,8 @@
             <flux:spacer />
 
             <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/laravel/livewire-starter-kit" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
-
-                <flux:sidebar.item icon="book-open-text" href="https://laravel.com/docs/starter-kits#livewire" target="_blank">
-                    {{ __('Documentation') }}
+                <flux:sidebar.item icon="arrow-top-right-on-square" :href="route('home')" wire:navigate>
+                    {{ __('View site') }}
                 </flux:sidebar.item>
             </flux:sidebar.nav>
 
