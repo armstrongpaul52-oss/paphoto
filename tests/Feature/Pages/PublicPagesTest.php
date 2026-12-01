@@ -1,0 +1,117 @@
+<?php
+
+use App\Models\Gallery;
+use App\Models\User;
+use App\Notifications\ContactMessageReceived;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+
+test('the home page shows the site name and lists the open galleries', function () {
+    $people = Gallery::factory()->create(['name' => 'People']);
+    $wildlife = Gallery::factory()->create(['name' => 'Wildlife']);
+    Gallery::factory()->client()->create(['name' => 'Smith Wedding']);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('Paul Armstrong Photography')
+        ->assertSee(route('galleries.show', $people))
+        ->assertSee(route('galleries.show', $wildlife))
+        ->assertDontSee('Smith Wedding');
+});
+
+test('the navigation lists the open galleries but never a client gallery', function () {
+    Gallery::factory()->create(['name' => 'Travel']);
+    Gallery::factory()->client()->create(['name' => 'Private Family Shoot']);
+
+    $this->get(route('about'))
+        ->assertOk()
+        ->assertSee('Travel')
+        ->assertDontSee('Private Family Shoot');
+});
+
+test('the about page is available', function () {
+    $this->get(route('about'))
+        ->assertOk()
+        ->assertSee('About Paul');
+});
+
+test('the public pages never mention exhibitions or fine art', function () {
+    Gallery::factory()->create(['name' => 'People']);
+
+    foreach (['home', 'about', 'contact'] as $route) {
+        $this->get(route($route))
+            ->assertOk()
+            ->assertDontSeeText('exhibition', false)
+            ->assertDontSeeText('fine art', false);
+    }
+});
+
+test('a visitor can send a message that notifies the administrators', function () {
+    Notification::fake();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->create();
+
+    Livewire::test('pages::contact')
+        ->set('name', 'Alex Visitor')
+        ->set('email', 'alex@example.com')
+        ->set('message', 'I would love to know more about this shoot.')
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('sent', true)
+        ->assertSet('message', '');
+
+    Notification::assertSentTo($admin, ContactMessageReceived::class, fn (ContactMessageReceived $notification) => $notification->senderEmail === 'alex@example.com');
+    Notification::assertNotSentTo($member, ContactMessageReceived::class);
+});
+
+test('a contact message needs a name, a valid email address and a message', function () {
+    Notification::fake();
+
+    Livewire::test('pages::contact')
+        ->set('name', '')
+        ->set('email', 'not-an-email')
+        ->set('message', 'short')
+        ->call('send')
+        ->assertHasErrors(['name', 'email', 'message']);
+
+    Notification::assertNothingSent();
+});
+
+test('messages from bots that fill in the hidden field are discarded', function () {
+    Notification::fake();
+
+    User::factory()->admin()->create();
+
+    Livewire::test('pages::contact')
+        ->set('name', 'Spam Bot')
+        ->set('email', 'bot@example.com')
+        ->set('message', 'Buy my cheap watches right now please.')
+        ->set('website', 'https://spam.example.com')
+        ->call('send')
+        ->assertSet('sent', true);
+
+    Notification::assertNothingSent();
+});
+
+test('contact messages are limited per visitor', function () {
+    Notification::fake();
+
+    User::factory()->admin()->create();
+
+    $component = Livewire::test('pages::contact');
+
+    foreach (range(1, 5) as $attempt) {
+        $component
+            ->set('name', 'Alex Visitor')
+            ->set('email', 'alex@example.com')
+            ->set('message', "Message number {$attempt} for the photographer.")
+            ->call('send')
+            ->assertHasNoErrors();
+    }
+
+    $component
+        ->set('message', 'One message too many for this hour.')
+        ->call('send')
+        ->assertHasErrors('message');
+});

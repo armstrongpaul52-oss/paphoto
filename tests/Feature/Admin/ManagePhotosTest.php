@@ -1,0 +1,261 @@
+<?php
+
+use App\Models\Gallery;
+use App\Models\Photo;
+use App\Models\Rating;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->wildlife = Gallery::factory()->create(['name' => 'Wildlife', 'code' => 'WLD']);
+    $this->travel = Gallery::factory()->create(['name' => 'Travel', 'code' => 'TRV']);
+});
+
+describe('the image list', function () {
+    test('shows each image with its sku, gallery and statistics', function () {
+        $photo = createPhoto(['title' => 'Heron at dawn', 'views_count' => 42], $this->wildlife);
+
+        Rating::factory()->for($photo)->create(['stars' => 4]);
+        Rating::factory()->for($photo)->create(['stars' => 5]);
+
+        Livewire::test('pages::admin.photos.index')
+            ->assertSee('Heron at dawn')
+            ->assertSee('WLD-0001')
+            ->assertSee('Wildlife')
+            ->assertSee('42')
+            ->assertSee('4.5')
+            ->assertSee('(2)');
+    });
+
+    test('explains how to get started when there are no images', function () {
+        Livewire::test('pages::admin.photos.index')
+            ->assertSee('No images yet');
+    });
+
+    test('can be searched by title or sku', function () {
+        createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
+        createPhoto(['title' => 'Old harbour'], $this->travel);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('search', 'heron')
+            ->assertSee('Heron at dawn')
+            ->assertDontSee('Old harbour')
+            ->set('search', 'TRV-0001')
+            ->assertSee('Old harbour')
+            ->assertDontSee('Heron at dawn')
+            ->set('search', 'nothing like this')
+            ->assertSee('No images match your search');
+    });
+
+    test('can be limited to one gallery', function () {
+        createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
+        createPhoto(['title' => 'Old harbour'], $this->travel);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('galleryId', (string) $this->travel->id)
+            ->assertSee('Old harbour')
+            ->assertDontSee('Heron at dawn');
+    });
+
+    test('can be sorted by the number of views', function () {
+        createPhoto(['title' => 'Popular one', 'views_count' => 99], $this->wildlife);
+        createPhoto(['title' => 'Quiet one', 'views_count' => 1], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.index')
+            ->assertSeeInOrder(['Quiet one', 'Popular one'])
+            ->set('sort', 'views')
+            ->assertSeeInOrder(['Popular one', 'Quiet one']);
+    });
+
+    test('deletes an image together with its files and ratings', function () {
+        $photo = createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
+        Rating::factory()->for($photo)->create();
+
+        $directory = 'photos/'.$photo->getFirstMedia(Photo::COLLECTION)->uuid;
+
+        Storage::disk('s3')->assertExists("{$directory}/photo.jpg");
+
+        Livewire::test('pages::admin.photos.index')
+            ->call('confirmDelete', $photo->id)
+            ->call('delete')
+            ->assertDontSee('Heron at dawn');
+
+        expect(Photo::query()->count())->toBe(0)
+            ->and(Rating::query()->count())->toBe(0);
+
+        Storage::disk('s3')->assertMissing("{$directory}/photo.jpg");
+        Storage::disk('s3')->assertMissing("{$directory}/conversions/photo-thumb.webp");
+    });
+
+    test('deletes the selected images in one go', function () {
+        $heron = createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
+        $harbour = createPhoto(['title' => 'Old harbour'], $this->wildlife);
+        $musician = createPhoto(['title' => 'Street musician'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('selected', [(string) $heron->id, (string) $musician->id])
+            ->call('confirmDeleteSelected')
+            ->call('deleteSelected')
+            ->assertSet('selected', [])
+            ->assertSee('Old harbour')
+            ->assertDontSee('Heron at dawn')
+            ->assertDontSee('Street musician');
+
+        expect(Photo::query()->pluck('id')->all())->toBe([$harbour->id]);
+    });
+
+    test('selects every image on the page at once', function () {
+        $first = createPhoto([], $this->wildlife);
+        $second = createPhoto([], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('selectPage', true)
+            ->assertSet('selected', [(string) $second->id, (string) $first->id])
+            ->set('selectPage', false)
+            ->assertSet('selected', []);
+    });
+
+    test('cannot be used by members', function () {
+        $photo = createPhoto([], $this->wildlife);
+        $member = User::factory()->create();
+
+        Livewire::actingAs($member)
+            ->test('pages::admin.photos.index')
+            ->call('confirmDelete', $photo->id)
+            ->assertForbidden();
+
+        Livewire::actingAs($member)
+            ->test('pages::admin.photos.index')
+            ->set('selected', [(string) $photo->id])
+            ->call('deleteSelected')
+            ->assertForbidden();
+
+        expect(Photo::query()->count())->toBe(1);
+    });
+});
+
+describe('the edit screen', function () {
+    test('shows the details and camera information of the image', function () {
+        $photo = createPhoto([
+            'title' => 'Heron at dawn',
+            'description' => 'A grey heron waiting in the reeds.',
+            'taken_at' => Carbon::parse('2024-03-12 08:30:00'),
+        ], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->assertSet('title', 'Heron at dawn')
+            ->assertSet('description', 'A grey heron waiting in the reeds.')
+            ->assertSet('takenAt', '2024-03-12T08:30')
+            ->assertSee('WLD-0001')
+            ->assertSee('Canon EOS R5')
+            ->assertSee('f/2.8');
+    });
+
+    test('saves a new title, description and date', function () {
+        $photo = createPhoto([], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->set('title', 'Heron at dawn')
+            ->set('description', 'A grey heron waiting in the reeds.')
+            ->set('takenAt', '2023-11-05T17:45')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $photo->refresh();
+
+        expect($photo->title)->toBe('Heron at dawn')
+            ->and($photo->description)->toBe('A grey heron waiting in the reeds.')
+            ->and($photo->taken_at->format('Y-m-d H:i'))->toBe('2023-11-05 17:45');
+    });
+
+    test('clears the description and date when the fields are emptied', function () {
+        $photo = createPhoto(['description' => 'Something', 'taken_at' => Carbon::parse('2020-01-02 03:04:05')], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->set('description', '')
+            ->set('takenAt', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $photo->refresh();
+
+        expect($photo->description)->toBeNull()
+            ->and($photo->taken_at)->toBeNull();
+    });
+
+    test('needs a title and a valid date', function () {
+        $photo = createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->set('title', '')
+            ->set('takenAt', 'not a date')
+            ->call('save')
+            ->assertHasErrors(['title', 'takenAt']);
+
+        expect($photo->refresh()->title)->toBe('Heron at dawn');
+    });
+
+    test('reads the date and camera settings from the stored image again', function () {
+        $photo = Photo::factory()->for($this->wildlife)->withoutExif()->create();
+
+        $photo->addMedia(UploadedFile::fake()->createWithContent('shot.jpg', jpegWithExif()))
+            ->toMediaCollection(Photo::COLLECTION);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo->refresh()])
+            ->call('refreshExif')
+            ->assertSet('takenAt', '2024-03-12T08:30');
+
+        $photo->refresh();
+
+        expect($photo->taken_at->format('Y-m-d H:i:s'))->toBe('2024-03-12 08:30:00')
+            ->and($photo->exif['camera'])->toBe('Canon EOS R5');
+    });
+
+    test('keeps what is stored when the image has no exif data', function () {
+        $photo = createPhoto(['taken_at' => Carbon::parse('2020-01-02 03:04:05')], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->call('refreshExif')
+            ->assertSet('takenAt', '2020-01-02T03:04');
+
+        expect($photo->refresh()->taken_at->format('Y-m-d H:i:s'))->toBe('2020-01-02 03:04:05');
+    });
+
+    test('deletes the image and goes back to the list', function () {
+        $photo = createPhoto([], $this->wildlife);
+
+        $directory = 'photos/'.$photo->getFirstMedia(Photo::COLLECTION)->uuid;
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->call('delete')
+            ->assertRedirect(route('admin.photos.index'));
+
+        expect(Photo::query()->count())->toBe(0);
+
+        Storage::disk('s3')->assertMissing("{$directory}/photo.jpg");
+    });
+
+    test('cannot be used by members', function () {
+        $photo = createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
+        $member = User::factory()->create();
+
+        Livewire::actingAs($member)
+            ->test('pages::admin.photos.edit', ['photo' => $photo])
+            ->set('title', 'Changed')
+            ->call('save')
+            ->assertForbidden();
+
+        Livewire::actingAs($member)
+            ->test('pages::admin.photos.edit', ['photo' => $photo])
+            ->call('delete')
+            ->assertForbidden();
+
+        expect($photo->refresh()->title)->toBe('Heron at dawn')
+            ->and(Photo::query()->count())->toBe(1);
+    });
+});
