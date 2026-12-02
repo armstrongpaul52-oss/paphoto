@@ -55,6 +55,8 @@ test('the appearance switch lives in the menus and not in the page footer', func
 
     $response->assertSee('data-test="guest-menu-button"', false);
 
+    expect(strpos($html, 'data-test="appearance-switch"'))->toBeLessThan(strpos($html, 'data-test="guest-menu-button"'));
+
     $footer = substr($html, strpos($html, '<footer'));
     expect($footer)->not->toContain('$flux.appearance');
 });
@@ -66,7 +68,16 @@ test('the user menu has the appearance switch and the social footer', function (
         ->get(route('about'))
         ->assertOk()
         ->assertSee('data-test="sidebar-menu-button"', false)
+        ->assertSee('data-test="appearance-switch"', false)
         ->assertDontSee('data-test="guest-menu-button"', false);
+});
+
+test('the header uses the short site name', function () {
+    $html = $this->get(route('about'))->assertOk()->getContent();
+
+    $brand = substr($html, strpos($html, '<header'), strpos($html, 'data-test="appearance-switch"') - strpos($html, '<header'));
+
+    expect($brand)->toContain('paphoto')->not->toContain('Paul Armstrong Photography');
 });
 
 test('the menus and the page footer link to the galleries, about and contact', function () {

@@ -42,6 +42,20 @@
 
             <flux:spacer />
 
+            <flux:radio.group
+                x-data
+                variant="segmented"
+                size="sm"
+                x-model="$flux.appearance"
+                :aria-label="__('Appearance')"
+                class="me-2 w-auto max-sm:hidden"
+                data-test="appearance-switch"
+            >
+                <flux:radio value="light" icon="sun" :aria-label="__('Light')" :title="__('Light')" />
+                <flux:radio value="dark" icon="moon" :aria-label="__('Dark')" :title="__('Dark')" />
+                <flux:radio value="system" icon="computer-desktop" :aria-label="__('System')" :title="__('System')" />
+            </flux:radio.group>
+
             <flux:navbar class="me-1.5 py-0!">
                 <flux:tooltip :content="__('Favourites')" position="bottom">
                     <flux:navbar.item

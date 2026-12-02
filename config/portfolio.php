@@ -14,6 +14,8 @@ return [
 
     'name' => 'Paul Armstrong Photography',
 
+    'short_name' => 'paphoto',
+
     'tagline' => 'People · Wildlife · Travel',
 
     'description' => 'Photography by Paul Armstrong: people, wildlife and travel.',
