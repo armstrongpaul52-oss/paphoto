@@ -59,6 +59,10 @@
                 <x-desktop-user-menu />
             @else
                 <div class="flex items-center gap-2">
+                    <div class="max-lg:hidden">
+                        <x-guest-menu />
+                    </div>
+
                     <flux:button :href="route('login')" variant="ghost" size="sm" wire:navigate>
                         {{ __('Log in') }}
                     </flux:button>
@@ -122,6 +126,18 @@
                     </flux:sidebar.group>
                 @endauth
             </flux:sidebar.nav>
+
+            <flux:sidebar.spacer />
+
+            <div class="flex flex-col gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                <flux:radio.group x-data variant="segmented" size="sm" x-model="$flux.appearance" :aria-label="__('Appearance')">
+                    <flux:radio value="light" icon="sun" :aria-label="__('Light')" />
+                    <flux:radio value="dark" icon="moon" :aria-label="__('Dark')" />
+                    <flux:radio value="system" icon="computer-desktop" :aria-label="__('System')" />
+                </flux:radio.group>
+
+                <x-menu-footer />
+            </div>
         </flux:sidebar>
 
         <main class="flex-1">
@@ -144,12 +160,6 @@
                         ><x-social-icon :network="$network" class="size-6" /></a>
                     @endforeach
                 </nav>
-
-                <flux:radio.group x-data variant="segmented" size="sm" x-model="$flux.appearance" :aria-label="__('Appearance')">
-                    <flux:radio value="light" icon="sun" :aria-label="__('Light')" />
-                    <flux:radio value="dark" icon="moon" :aria-label="__('Dark')" />
-                    <flux:radio value="system" icon="computer-desktop" :aria-label="__('System')" />
-                </flux:radio.group>
             </div>
         </footer>
 

@@ -16,6 +16,31 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
     {
         return Gallery::query()->listed()->ordered()->get(['id', 'name', 'slug']);
     }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    #[Computed]
+    public function equipment(): array
+    {
+        return [
+            'Wildlife' => [
+                'Canon R3 mirrorless body',
+                'Canon EF 500mm f/4 L II lens',
+                'Canon EF 100mm f/2.8 L macro lens',
+            ],
+            'People & portraits' => [
+                'Canon 5D Mk IV body',
+                'Canon EF 85mm f/1.4 L lens',
+                'Canon EF 70-200mm f/2.8 L II lens',
+            ],
+            'Travel' => [
+                'Canon R3 mirrorless body',
+                'Canon EF 24-70mm f/2.8 L II lens',
+                'Canon RF 100-500mm f/4.5-7.1 L lens',
+            ],
+        ];
+    }
 }; ?>
 
 <div class="mx-auto max-w-5xl px-6 py-14 lg:px-8">
@@ -45,6 +70,19 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
         </div>
     </div>
 
+    <nav aria-label="{{ __('Social media') }}" class="mt-8 flex flex-wrap items-center gap-5 text-zinc-500 dark:text-zinc-400">
+        @foreach (array_filter(config('portfolio.social')) as $network => $url)
+            <a
+                href="{{ $url }}"
+                target="_blank"
+                rel="noopener noreferrer me"
+                title="{{ $network }}"
+                aria-label="{{ $network }}"
+                class="transition hover:text-zinc-900 dark:hover:text-white"
+            ><x-social-icon :network="$network" class="size-7" /></a>
+        @endforeach
+    </nav>
+
     @if ($this->galleries->isNotEmpty())
         <div class="mt-10 flex flex-wrap gap-3">
             @foreach ($this->galleries as $gallery)
@@ -54,6 +92,26 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
             @endforeach
         </div>
     @endif
+
+    <flux:separator class="my-12" />
+
+    <section aria-labelledby="equipment-heading">
+        <flux:heading id="equipment-heading" size="lg">{{ __('Equipment') }}</flux:heading>
+
+        <div class="mt-6 grid gap-8 sm:grid-cols-3">
+            @foreach ($this->equipment as $category => $items)
+                <div wire:key="equipment-{{ str($category)->slug() }}">
+                    <flux:heading>{{ __($category) }}</flux:heading>
+
+                    <ul class="mt-3 space-y-2 text-zinc-700 dark:text-zinc-300">
+                        @foreach ($items as $item)
+                            <li>{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endforeach
+        </div>
+    </section>
 
     <flux:separator class="my-12" />
 

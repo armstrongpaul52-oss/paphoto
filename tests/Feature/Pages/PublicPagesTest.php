@@ -35,6 +35,40 @@ test('the about page is available', function () {
         ->assertSee('About Paul');
 });
 
+test('the about page lists social links and the equipment for each type of photography', function () {
+    config()->set('portfolio.social', ['instagram' => 'https://instagram.com/example']);
+
+    $this->get(route('about'))
+        ->assertOk()
+        ->assertSee('https://instagram.com/example', false)
+        ->assertSeeInOrder(['Equipment', 'Wildlife', 'Canon R3 mirrorless body', 'Canon EF 500mm f/4 L II lens', 'Canon EF 100mm f/2.8 macro lens'])
+        ->assertSeeInOrder(['People &amp; portraits', 'Canon 5D Mk IV body', 'Canon EF 85mm f/1.4 lens', 'Canon EF 70-200mm f/2.8 L II lens'], false)
+        ->assertSeeInOrder(['Travel', 'Canon EF 24-70mm f/2.8 L II lens', 'Canon RF 100-500mm f/5.6 L lens']);
+});
+
+test('the appearance switch lives in the menus and not in the page footer', function () {
+    $response = $this->get(route('about'))->assertOk();
+
+    $html = $response->getContent();
+
+    expect(substr_count($html, 'x-model="$flux.appearance"'))->toBe(2);
+
+    $response->assertSee('data-test="guest-menu-button"', false);
+
+    $footer = substr($html, strpos($html, '<footer'));
+    expect($footer)->not->toContain('$flux.appearance');
+});
+
+test('the user menu has the appearance switch and the social footer', function () {
+    config()->set('portfolio.social', ['instagram' => 'https://instagram.com/example']);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('about'))
+        ->assertOk()
+        ->assertSee('data-test="sidebar-menu-button"', false)
+        ->assertDontSee('data-test="guest-menu-button"', false);
+});
+
 test('the public pages never mention exhibitions or fine art', function () {
     Gallery::factory()->create(['name' => 'People']);
 
