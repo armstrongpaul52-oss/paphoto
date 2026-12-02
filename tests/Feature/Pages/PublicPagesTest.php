@@ -41,9 +41,9 @@ test('the about page lists social links and the equipment for each type of photo
     $this->get(route('about'))
         ->assertOk()
         ->assertSee('https://instagram.com/example', false)
-        ->assertSeeInOrder(['Equipment', 'Wildlife', 'Canon R3 mirrorless body', 'Canon EF 500mm f/4 L II lens', 'Canon EF 100mm f/2.8 macro lens'])
-        ->assertSeeInOrder(['People &amp; portraits', 'Canon 5D Mk IV body', 'Canon EF 85mm f/1.4 lens', 'Canon EF 70-200mm f/2.8 L II lens'], false)
-        ->assertSeeInOrder(['Travel', 'Canon EF 24-70mm f/2.8 L II lens', 'Canon RF 100-500mm f/5.6 L lens']);
+        ->assertSeeInOrder(['Equipment', 'Wildlife', 'Canon R3 mirrorless body', 'Canon EF 500mm f/4 L II lens', 'Canon EF 100mm f/2.8 L macro lens'])
+        ->assertSeeInOrder(['People &amp; portraits', 'Canon 5D Mk IV body', 'Canon EF 85mm f/1.4 L lens', 'Canon EF 70-200mm f/2.8 L II lens'], false)
+        ->assertSeeInOrder(['Travel', 'Canon EF 24-70mm f/2.8 L II lens', 'Canon RF 100-500mm f/4.5-7.1 L lens']);
 });
 
 test('the appearance switch lives in the menus and not in the page footer', function () {
@@ -67,6 +67,37 @@ test('the user menu has the appearance switch and the social footer', function (
         ->assertOk()
         ->assertSee('data-test="sidebar-menu-button"', false)
         ->assertDontSee('data-test="guest-menu-button"', false);
+});
+
+test('the menus and the page footer link to the galleries, about and contact', function () {
+    $people = Gallery::factory()->create(['name' => 'People']);
+    Gallery::factory()->client()->create(['name' => 'Private Family Shoot']);
+
+    foreach ([null, User::factory()->create()] as $user) {
+        $response = ($user ? $this->actingAs($user) : $this)->get(route('about'))->assertOk();
+
+        $html = $response->getContent();
+        $footerLinks = substr($html, strpos($html, '<footer'));
+
+        expect($footerLinks)
+            ->toContain(route('galleries.show', $people))
+            ->toContain(route('about'))
+            ->toContain(route('contact'))
+            ->not->toContain('Private Family Shoot');
+
+        expect(substr_count($html, 'aria-label="Site"'))->toBe(3);
+    }
+});
+
+test('the social links come from the configuration', function () {
+    expect(config('portfolio.social'))->toHaveKeys(['Facebook', 'Flickr', 'Instagram', '500px']);
+
+    config()->set('portfolio.social', ['Instagram' => 'https://instagram.com/from-env']);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('https://instagram.com/from-env', false)
+        ->assertDontSee('https://www.facebook.com', false);
 });
 
 test('the public pages never mention exhibitions or fine art', function () {

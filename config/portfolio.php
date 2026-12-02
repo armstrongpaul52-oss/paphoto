@@ -23,16 +23,18 @@ return [
     | Social media
     |--------------------------------------------------------------------------
     |
-    | The profiles linked from the footer. Set the SOCIAL_* values in .env to the
-    | address of each profile; a profile that is set to an empty value is hidden.
+    | The profiles linked from the menus, footer and About page. The SOCIAL_*
+    | values override the addresses below (on Laravel Cloud, set them as
+    | environment variables, because .env is not deployed). A profile that is
+    | set to an empty value is hidden.
     |
     */
 
     'social' => [
-        'Facebook' => env('SOCIAL_FACEBOOK', 'https://www.facebook.com'),
-        'Flickr' => env('SOCIAL_FLICKR', 'https://www.flickr.com'),
-        'Instagram' => env('SOCIAL_INSTAGRAM', 'https://www.instagram.com'),
-        '500px' => env('SOCIAL_500PX', 'https://500px.com'),
+        'Facebook' => env('SOCIAL_FACEBOOK', 'https://www.facebook.com/paularmstrongphoto'),
+        'Flickr' => env('SOCIAL_FLICKR', 'https://www.flickr.com/photos/paphotouk/'),
+        'Instagram' => env('SOCIAL_INSTAGRAM', 'https://www.instagram.com/paphotouk/'),
+        '500px' => env('SOCIAL_500PX', 'https://500px.com/p/strongs'),
     ],
 
     /*

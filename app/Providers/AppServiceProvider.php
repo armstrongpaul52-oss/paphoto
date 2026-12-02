@@ -107,8 +107,12 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureViews(): void
     {
-        View::composer('layouts::public', function (ViewContract $view): void {
-            $view->with('navGalleries', Gallery::query()->listed()->ordered()->get(['id', 'name', 'slug']));
+        $navGalleries = null;
+
+        View::composer(['layouts::public', 'components.menu-footer'], function (ViewContract $view) use (&$navGalleries): void {
+            $navGalleries ??= Gallery::query()->listed()->ordered()->get(['id', 'name', 'slug']);
+
+            $view->with('navGalleries', $navGalleries);
         });
 
         View::composer('layouts::app', function (ViewContract $view): void {

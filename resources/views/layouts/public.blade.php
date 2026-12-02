@@ -148,6 +148,15 @@
             <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-zinc-500 sm:flex-row lg:px-8 dark:text-zinc-400">
                 <p>&copy; {{ now()->year }} {{ config('portfolio.name') }}</p>
 
+                <nav aria-label="{{ __('Site') }}" class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+                    @foreach ($navGalleries as $navGallery)
+                        <a href="{{ route('galleries.show', $navGallery) }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ $navGallery->name }}</a>
+                    @endforeach
+
+                    <a href="{{ route('about') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('About') }}</a>
+                    <a href="{{ route('contact') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Contact') }}</a>
+                </nav>
+
                 <nav aria-label="{{ __('Social media') }}" class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
                     @foreach (array_filter(config('portfolio.social')) as $network => $url)
                         <a
