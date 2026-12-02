@@ -138,8 +138,10 @@
                             href="{{ $url }}"
                             target="_blank"
                             rel="noopener noreferrer me"
+                            title="{{ $network }}"
+                            aria-label="{{ $network }}"
                             class="transition hover:text-zinc-900 dark:hover:text-white"
-                        >{{ $network }}</a>
+                        ><x-social-icon :network="$network" class="size-6" /></a>
                     @endforeach
                 </nav>
 

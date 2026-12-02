@@ -181,3 +181,43 @@ select:focus[data-flux-control] {
 .dark .filepond--drop-label {
     color: var(--color-zinc-300);
 }
+
+/* The whole drop area is clickable, so it shows a pointer, and a cloud icon invites files to be dropped. */
+.filepond--root,
+.filepond--drop-label,
+.filepond--drop-label label {
+    cursor: pointer;
+}
+
+.filepond--drop-label label::before {
+    content: '';
+    display: block;
+    width: 3rem;
+    height: 3rem;
+    margin: 0 auto 0.75rem;
+    background-color: currentColor;
+    opacity: 0.6;
+    transition: opacity 150ms, transform 150ms;
+    -webkit-mask: var(--dropzone-icon) center / contain no-repeat;
+    mask: var(--dropzone-icon) center / contain no-repeat;
+    --dropzone-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='1.5' stroke='black'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z'/%3E%3C/svg%3E");
+}
+
+.filepond--root:hover .filepond--drop-label label::before,
+.filepond--root[data-hopper-state='drag-over'] .filepond--drop-label label::before {
+    opacity: 1;
+    transform: translateY(-2px);
+}
+
+.filepond--root:hover .filepond--panel-root {
+    background-color: var(--color-zinc-200);
+}
+
+.dark .filepond--root:hover .filepond--panel-root {
+    background-color: var(--color-zinc-700);
+}
+
+.filepond--root[data-hopper-state='drag-over'] .filepond--panel-root {
+    outline: 2px dashed var(--color-zinc-400);
+    outline-offset: -2px;
+}
