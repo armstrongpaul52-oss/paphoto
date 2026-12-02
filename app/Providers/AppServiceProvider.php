@@ -70,9 +70,10 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Store images on the default disk when that is an S3 (R2) disk, which is the
-     * bucket Laravel Cloud attaches to an environment. Without such a default
-     * disk the "s3" disk from the AWS_* settings in .env is used, and a disk
-     * named in MEDIA_DISK always wins.
+     * bucket Laravel Cloud attaches to an environment. When the default disk is
+     * something else, any other bucket disk that has been attached is used, then
+     * the "s3" disk from the AWS_* settings in .env. A disk named in MEDIA_DISK
+     * always wins.
      */
     protected function configureMediaDisk(): void
     {
@@ -84,6 +85,20 @@ class AppServiceProvider extends ServiceProvider
 
         if (config("filesystems.disks.{$default}.driver") === 's3') {
             config(['media-library.disk_name' => $default]);
+
+            return;
+        }
+
+        if (filled(config('filesystems.disks.s3.bucket'))) {
+            return;
+        }
+
+        foreach ((array) config('filesystems.disks') as $name => $disk) {
+            if (($disk['driver'] ?? null) === 's3' && filled($disk['bucket'] ?? null)) {
+                config(['media-library.disk_name' => (string) $name]);
+
+                return;
+            }
         }
     }
 

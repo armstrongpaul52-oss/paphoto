@@ -34,6 +34,20 @@ test('images use the s3 disk from .env while the default disk is local', functio
     ]))->toBe('s3');
 });
 
+test('images use an attached bucket even when it is not the default disk', function () {
+    expect(mediaDiskAfterBoot([
+        'portfolio.media.disk' => null,
+        'media-library.disk_name' => 's3',
+        'filesystems.default' => 'local',
+        'filesystems.disks.s3.bucket' => null,
+        'filesystems.disks.photos-bucket' => ['driver' => 's3', 'bucket' => 'photos'],
+    ]))->toBe('photos-bucket');
+});
+
+test('the s3 disk has a region even when AWS_DEFAULT_REGION is not set', function () {
+    expect(config('filesystems.disks.s3.region'))->not->toBeEmpty();
+});
+
 test('a disk named in MEDIA_DISK always wins', function () {
     expect(mediaDiskAfterBoot([
         'portfolio.media.disk' => 'archive',

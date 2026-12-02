@@ -340,9 +340,7 @@ class extends Component {
                 <flux:select wire:model="galleryId" :disabled="$processing">
                     @foreach ($this->galleries as $gallery)
                         <flux:select.option :value="$gallery->id"
-                                            wire:key="upload-gallery-{{ $gallery->id }}">{{ $gallery->name }}
-                            ({{ $gallery->code }})
-                        </flux:select.option>
+                                            wire:key="upload-gallery-{{ $gallery->id }}">{{ $gallery->name }} ({{ $gallery->code }})</flux:select.option>
                     @endforeach
                 </flux:select>
 
