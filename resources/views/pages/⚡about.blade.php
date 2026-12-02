@@ -33,6 +33,7 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
                 'Canon 5D Mk IV body',
                 'Canon EF 85mm f/1.4 L lens',
                 'Canon EF 70-200mm f/2.8 L II lens',
+                'Strobe lights and backdrops',
             ],
             'Travel' => [
                 'Canon R3 mirrorless body',
