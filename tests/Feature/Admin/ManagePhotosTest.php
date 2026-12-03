@@ -332,6 +332,73 @@ describe('the edit screen', function () {
             ->assertDontSeeHtml('data-test="save-and-next-button"');
     });
 
+    test('moves the image to another gallery from the edit screen', function () {
+        $photo = createPhoto(['title' => 'Heron'], $this->wildlife);
+        $sku = $photo->sku;
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->assertSet('photoGallery', (string) $this->wildlife->id)
+            ->assertSeeHtml('data-test="gallery-select"')
+            ->set('photoGallery', (string) $this->travel->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($photo->refresh()->gallery_id)->toBe($this->travel->id)
+            ->and($photo->sku)->toBe($sku);
+    });
+
+    test('moves the image to another gallery when saving and moving on', function () {
+        $first = createPhoto(['title' => 'First'], $this->wildlife);
+        $second = createPhoto(['title' => 'Second'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $second])
+            ->set('photoGallery', (string) $this->travel->id)
+            ->call('saveAndNext')
+            ->assertRedirect(route('admin.photos.edit', $first));
+
+        expect($second->refresh()->gallery_id)->toBe($this->travel->id);
+    });
+
+    test('rejects a gallery that does not exist', function () {
+        $photo = createPhoto(['title' => 'Heron'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $photo])
+            ->set('photoGallery', '99999')
+            ->call('save')
+            ->assertHasErrors(['photoGallery']);
+
+        expect($photo->refresh()->gallery_id)->toBe($this->wildlife->id);
+    });
+
+    test('moves the ticked images to another gallery from the list', function () {
+        $one = createPhoto(['title' => 'One'], $this->wildlife);
+        $two = createPhoto(['title' => 'Two'], $this->wildlife);
+        $three = createPhoto(['title' => 'Three'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('selected', [(string) $one->id, (string) $two->id])
+            ->assertSeeHtml('data-test="move-selected-button"')
+            ->set('moveToGalleryId', (string) $this->travel->id)
+            ->call('moveSelected')
+            ->assertHasNoErrors()
+            ->assertSet('selected', []);
+
+        expect($one->refresh()->gallery_id)->toBe($this->travel->id)
+            ->and($two->refresh()->gallery_id)->toBe($this->travel->id)
+            ->and($three->refresh()->gallery_id)->toBe($this->wildlife->id);
+    });
+
+    test('needs a gallery to move the ticked images to', function () {
+        $photo = createPhoto(['title' => 'One'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('selected', [(string) $photo->id])
+            ->call('moveSelected')
+            ->assertHasErrors(['moveToGalleryId']);
+
+        expect($photo->refresh()->gallery_id)->toBe($this->wildlife->id);
+    });
+
     test('is linked from the image list with the filters of the list', function () {
         $photo = createPhoto(['title' => 'Heron'], $this->wildlife);
 

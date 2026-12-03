@@ -1,11 +1,14 @@
 <?php
 
 use App\Concerns\PhotoValidationRules;
+use App\Models\Gallery;
 use App\Models\Photo;
 use App\Support\ExifReader;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -24,6 +27,11 @@ class extends Component {
     public string $description = '';
 
     public string $takenAt = '';
+
+    /**
+     * The id of the gallery this image belongs to.
+     */
+    public string $photoGallery = '';
 
     /**
      * The filters of the images list this page was opened from. They decide which
@@ -75,6 +83,15 @@ class extends Component {
             'position' => $index + 1,
             'total' => $ids->count(),
         ];
+    }
+
+    /**
+     * @return Collection<int, Gallery>
+     */
+    #[Computed]
+    public function galleries(): Collection
+    {
+        return Gallery::query()->ordered()->get(['id', 'name', 'code']);
     }
 
     /**
@@ -193,19 +210,24 @@ class extends Component {
 
         $validated = $this->validate($this->photoDetailRules() + [
                 'takenAt' => ['nullable', 'date'],
-            ]);
+                'photoGallery' => ['required', Rule::exists('galleries', 'id')],
+            ], attributes: ['photoGallery' => __('gallery')]);
 
         $this->photo->update([
+            'gallery_id' => (int)$validated['photoGallery'],
             'title' => $validated['title'],
             'description' => filled($validated['description']) ? $validated['description'] : null,
             'taken_at' => filled($validated['takenAt']) ? Carbon::parse($validated['takenAt']) : null,
         ]);
+
+        $this->photo->unsetRelation('gallery')->load('gallery');
     }
 
     private function fillForm(): void
     {
         $this->title = $this->photo->title;
         $this->description = (string)$this->photo->description;
+        $this->photoGallery = (string)$this->photo->gallery_id;
         $this->takenAt = $this->photo->taken_at?->format('Y-m-d\TH:i') ?? '';
     }
 }; ?>
@@ -311,6 +333,13 @@ class extends Component {
                 <flux:input wire:model="title" :label="__('Title')" type="text" required autofocus/>
 
                 <flux:textarea wire:model="description" :label="__('Description')" rows="4"/>
+
+                <flux:select wire:model="photoGallery" :label="__('Gallery')" data-test="gallery-select">
+                    @foreach ($this->galleries as $gallery)
+                        <flux:select.option :value="$gallery->id"
+                                            wire:key="photo-gallery-{{ $gallery->id }}">{{ $gallery->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
 
                 <flux:field>
                     <flux:label>{{ __('Date taken') }}</flux:label>

@@ -6,6 +6,7 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -34,6 +35,11 @@ class extends Component {
     public array $selected = [];
 
     public bool $selectPage = false;
+
+    /**
+     * The id of the gallery the ticked images are moved to.
+     */
+    public string $moveToGalleryId = '';
 
     #[Locked]
     public ?int $deletingId = null;
@@ -147,6 +153,24 @@ class extends Component {
         Flux::toast(variant: 'success', text: trans_choice(':count image deleted.|:count images deleted.', $photos->count()));
     }
 
+    public function moveSelected(): void
+    {
+        $this->authorize('access-admin');
+
+        $this->validate([
+            'moveToGalleryId' => ['required', Rule::exists('galleries', 'id')],
+        ], attributes: ['moveToGalleryId' => __('gallery')]);
+
+        $gallery = Gallery::query()->findOrFail((int)$this->moveToGalleryId);
+
+        $count = Photo::query()->whereKey(array_map(intval(...), $this->selected))->update(['gallery_id' => $gallery->getKey()]);
+
+        $this->clearSelection();
+        $this->moveToGalleryId = '';
+
+        Flux::toast(variant: 'success', text: trans_choice(':count image moved to :gallery.|:count images moved to :gallery.', $count, ['gallery' => $gallery->name]));
+    }
+
     public function clearSelection(): void
     {
         $this->selected = [];
@@ -207,6 +231,27 @@ class extends Component {
              data-test="bulk-bar">
             <span
                 class="text-sm font-medium">{{ trans_choice(':count image selected|:count images selected', count($selected)) }}</span>
+
+            <div class="w-48">
+                <flux:select wire:model="moveToGalleryId" size="sm" :aria-label="__('Move to gallery')"
+                             data-test="move-gallery-select">
+                    <flux:select.option value="">{{ __('Move to gallery…') }}</flux:select.option>
+
+                    @foreach ($this->galleries as $gallery)
+                        <flux:select.option :value="$gallery->id"
+                                            wire:key="move-gallery-{{ $gallery->id }}">{{ $gallery->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+
+            <flux:button size="sm" icon="folder-arrow-down" wire:click="moveSelected"
+                         data-test="move-selected-button">
+                {{ __('Move') }}
+            </flux:button>
+
+            @error('moveToGalleryId')
+                <span class="text-sm text-red-600 dark:text-red-400">{{ $message }}</span>
+            @enderror
 
             <flux:button size="sm" variant="danger" icon="trash" wire:click="confirmDeleteSelected"
                          data-test="delete-selected-button">
