@@ -240,6 +240,106 @@ describe('the edit screen', function () {
         Storage::disk('s3')->assertMissing("{$directory}/photo.jpg");
     });
 
+    test('saves the image and moves on to the next one in the list', function () {
+        $oldest = createPhoto(['title' => 'First'], $this->wildlife);
+        $middle = createPhoto(['title' => 'Second'], $this->wildlife);
+        $newest = createPhoto(['title' => 'Third'], $this->wildlife);
+
+        // The list shows the newest image first, so the image after the newest is the middle one.
+        Livewire::test('pages::admin.photos.edit', ['photo' => $newest])
+            ->assertSee('1 of 3')
+            ->assertSeeHtml('data-test="save-and-next-button"')
+            ->set('title', 'Heron at dawn')
+            ->set('description', 'Waiting in the reeds.')
+            ->call('saveAndNext')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('admin.photos.edit', $middle));
+
+        expect($newest->refresh()->title)->toBe('Heron at dawn')
+            ->and($newest->description)->toBe('Waiting in the reeds.');
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $middle])
+            ->assertSee('2 of 3')
+            ->assertSeeHtml(route('admin.photos.edit', $newest))
+            ->assertSeeHtml(route('admin.photos.edit', $oldest));
+    });
+
+    test('does not move on when the image has errors', function () {
+        $first = createPhoto(['title' => 'First'], $this->wildlife);
+        createPhoto(['title' => 'Second'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $first])
+            ->set('title', '')
+            ->call('saveAndNext')
+            ->assertHasErrors(['title'])
+            ->assertNoRedirect();
+    });
+
+    test('stays on the last image of the list and offers no next image', function () {
+        // The list shows the newest image first, so the oldest image is the last one.
+        $oldest = createPhoto(['title' => 'Oldest'], $this->wildlife);
+        $newest = createPhoto(['title' => 'Newest'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.edit', ['photo' => $oldest])
+            ->assertSee('2 of 2')
+            ->assertSeeHtml('data-test="next-photo-button"')
+            ->assertDontSeeHtml('data-test="save-and-next-button"')
+            ->set('title', 'Changed')
+            ->call('saveAndNext')
+            ->assertNoRedirect();
+
+        expect($oldest->refresh()->title)->toBe('Changed')
+            ->and($newest->refresh()->title)->toBe('Newest');
+    });
+
+    test('follows the order of a list sorted by title, even after the title is changed', function () {
+        $apple = createPhoto(['title' => 'Apple'], $this->wildlife);
+        $banana = createPhoto(['title' => 'Banana'], $this->wildlife);
+        $cherry = createPhoto(['title' => 'Cherry'], $this->wildlife);
+
+        Livewire::withQueryParams(['sort' => 'title'])
+            ->test('pages::admin.photos.edit', ['photo' => $apple])
+            ->assertSet('sort', 'title')
+            ->assertSee('1 of 3')
+            ->set('title', 'Zebra')
+            ->call('saveAndNext')
+            ->assertRedirect(route('admin.photos.edit', ['photo' => $banana, 'sort' => 'title']));
+
+        Livewire::withQueryParams(['sort' => 'title'])
+            ->test('pages::admin.photos.edit', ['photo' => $cherry])
+            ->assertSee('2 of 3');
+    });
+
+    test('only steps through the images of the gallery the list was filtered on', function () {
+        $first = createPhoto(['title' => 'Heron'], $this->wildlife);
+        createPhoto(['title' => 'Paris'], $this->travel);
+        $second = createPhoto(['title' => 'Owl'], $this->wildlife);
+
+        Livewire::withQueryParams(['galleryId' => (string) $this->wildlife->id])
+            ->test('pages::admin.photos.edit', ['photo' => $second])
+            ->assertSee('1 of 2')
+            ->set('title', 'Barn owl')
+            ->call('saveAndNext')
+            ->assertRedirect(route('admin.photos.edit', ['photo' => $first, 'galleryId' => $this->wildlife->id]));
+    });
+
+    test('hides the pager when the image is not part of the filtered list', function () {
+        $photo = createPhoto(['title' => 'Heron'], $this->wildlife);
+
+        Livewire::withQueryParams(['search' => 'nothing like this'])
+            ->test('pages::admin.photos.edit', ['photo' => $photo])
+            ->assertDontSeeHtml('data-test="photo-pager"')
+            ->assertDontSeeHtml('data-test="save-and-next-button"');
+    });
+
+    test('is linked from the image list with the filters of the list', function () {
+        $photo = createPhoto(['title' => 'Heron'], $this->wildlife);
+
+        Livewire::test('pages::admin.photos.index')
+            ->set('sort', 'title')
+            ->assertSeeHtml(route('admin.photos.edit', ['photo' => $photo, 'sort' => 'title']));
+    });
+
     test('cannot be used by members', function () {
         $photo = createPhoto(['title' => 'Heron at dawn'], $this->wildlife);
         $member = User::factory()->create();
@@ -258,4 +358,21 @@ describe('the edit screen', function () {
         expect($photo->refresh()->title)->toBe('Heron at dawn')
             ->and(Photo::query()->count())->toBe(1);
     });
+});
+
+test('steps through a list sorted by rating', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $gallery = Gallery::factory()->create();
+
+    $low = createPhoto(['title' => 'Low'], $gallery);
+    $high = createPhoto(['title' => 'High'], $gallery);
+
+    Rating::factory()->for($low)->create(['stars' => 2]);
+    Rating::factory()->for($high)->create(['stars' => 5]);
+
+    Livewire::withQueryParams(['sort' => 'rating'])
+        ->test('pages::admin.photos.edit', ['photo' => $high])
+        ->assertSee('1 of 2')
+        ->call('saveAndNext')
+        ->assertRedirect(route('admin.photos.edit', ['photo' => $low, 'sort' => 'rating']));
 });

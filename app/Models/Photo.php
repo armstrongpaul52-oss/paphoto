@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\PhotoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -66,6 +68,36 @@ class Photo extends Model implements HasMedia
             'height' => 'integer',
             'views_count' => 'integer',
         ];
+    }
+
+    /**
+     * The images as the admin list shows them: filtered by gallery and search term, and sorted.
+     *
+     * @param  Builder<Photo>  $query
+     */
+    #[Scope]
+    protected function adminList(Builder $query, string $search = '', string $galleryId = '', string $sort = 'newest'): void
+    {
+        $query->withAvg('ratings', 'stars')->withCount('ratings');
+
+        if ($galleryId !== '') {
+            $query->where('gallery_id', (int) $galleryId);
+        }
+
+        if (filled($search)) {
+            $term = '%'.trim($search).'%';
+
+            $query->where(fn (Builder $inner) => $inner->where('title', 'like', $term)->orWhere('sku', 'like', $term));
+        }
+
+        match ($sort) {
+            'oldest' => $query->orderBy('id'),
+            'views' => $query->orderByDesc('views_count')->orderByDesc('id'),
+            'rating' => $query->orderByDesc('ratings_avg_stars')->orderByDesc('ratings_count')->orderByDesc('id'),
+            'title' => $query->orderBy('title')->orderBy('id'),
+            'sku' => $query->orderBy('sku')->orderBy('id'),
+            default => $query->orderByDesc('id'),
+        };
     }
 
     /**

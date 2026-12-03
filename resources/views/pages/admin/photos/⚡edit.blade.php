@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new #[Title('Edit image')]
@@ -24,11 +25,56 @@ class extends Component {
 
     public string $takenAt = '';
 
+    /**
+     * The filters of the images list this page was opened from. They decide which
+     * image comes before and after this one.
+     */
+    #[Url(except: '')]
+    public string $search = '';
+
+    #[Url(except: '')]
+    public string $galleryId = '';
+
+    #[Url(except: 'newest')]
+    public string $sort = 'newest';
+
     public function mount(Photo $photo): void
     {
         $this->photo = $photo->load(['gallery', 'media']);
 
         $this->fillForm();
+
+        if (session()->has('status')) {
+            Flux::toast(variant: 'success', text: (string)session('status'));
+        }
+    }
+
+    /**
+     * Where this image sits in the images list, and which images are on either side of it.
+     *
+     * @return array{previous: int|null, next: int|null, position: int, total: int}|null
+     */
+    #[Computed]
+    public function neighbours(): ?array
+    {
+        $ids = Photo::query()
+            ->adminList($this->search, $this->galleryId, $this->sort)
+            ->pluck('id')
+            ->map(fn(mixed $id): int => (int)$id)
+            ->values();
+
+        $index = $ids->search($this->photo->getKey());
+
+        if ($index === false) {
+            return null;
+        }
+
+        return [
+            'previous' => $ids->get($index - 1),
+            'next' => $ids->get($index + 1),
+            'position' => $index + 1,
+            'total' => $ids->count(),
+        ];
     }
 
     /**
@@ -49,19 +95,30 @@ class extends Component {
 
     public function save(): void
     {
-        $this->authorize('access-admin');
-
-        $validated = $this->validate($this->photoDetailRules() + [
-                'takenAt' => ['nullable', 'date'],
-            ]);
-
-        $this->photo->update([
-            'title' => $validated['title'],
-            'description' => filled($validated['description']) ? $validated['description'] : null,
-            'taken_at' => filled($validated['takenAt']) ? Carbon::parse($validated['takenAt']) : null,
-        ]);
+        $this->persist();
 
         Flux::toast(variant: 'success', text: __('Image saved.'));
+    }
+
+    /**
+     * Save this image and open the next one in the list.
+     */
+    public function saveAndNext(): void
+    {
+        // Look the next image up first: saving can change the title, which moves this image in a list sorted by title.
+        $next = $this->neighbours['next'] ?? null;
+
+        $this->persist();
+
+        if ($next === null) {
+            Flux::toast(variant: 'success', text: __('Image saved. This is the last image in the list.'));
+
+            return;
+        }
+
+        session()->flash('status', __('Image saved.'));
+
+        $this->redirectRoute('admin.photos.edit', ['photo' => $next] + $this->listQuery(), navigate: true);
     }
 
     /**
@@ -113,7 +170,36 @@ class extends Component {
 
         session()->flash('status', __('Image deleted.'));
 
-        $this->redirectRoute('admin.photos.index', navigate: true);
+        $this->redirectRoute('admin.photos.index', $this->listQuery(), navigate: true);
+    }
+
+    /**
+     * The filters of the images list, to keep when moving to another page.
+     *
+     * @return array<string, string>
+     */
+    public function listQuery(): array
+    {
+        return array_filter([
+            'search' => $this->search,
+            'galleryId' => $this->galleryId,
+            'sort' => $this->sort === 'newest' ? '' : $this->sort,
+        ], fn(string $value): bool => $value !== '');
+    }
+
+    private function persist(): void
+    {
+        $this->authorize('access-admin');
+
+        $validated = $this->validate($this->photoDetailRules() + [
+                'takenAt' => ['nullable', 'date'],
+            ]);
+
+        $this->photo->update([
+            'title' => $validated['title'],
+            'description' => filled($validated['description']) ? $validated['description'] : null,
+            'taken_at' => filled($validated['takenAt']) ? Carbon::parse($validated['takenAt']) : null,
+        ]);
     }
 
     private function fillForm(): void
@@ -126,12 +212,36 @@ class extends Component {
 
 <section class="flex w-full max-w-6xl flex-col gap-6">
     <div>
-        <flux:button variant="ghost" size="sm" icon="arrow-left" :href="route('admin.photos.index')" wire:navigate
+        <flux:button variant="ghost" size="sm" icon="arrow-left" :href="route('admin.photos.index', $this->listQuery())" wire:navigate
                      class="-ms-2">
             {{ __('All images') }}
         </flux:button>
 
-        <flux:heading size="xl" level="1" class="mt-2">{{ __('Edit image') }}</flux:heading>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <flux:heading size="xl" level="1">{{ __('Edit image') }}</flux:heading>
+
+            @if ($this->neighbours)
+                <div class="flex items-center gap-2" data-test="photo-pager">
+                    <flux:button size="sm" icon="chevron-left"
+                                 :href="$this->neighbours['previous'] ? route('admin.photos.edit', ['photo' => $this->neighbours['previous']] + $this->listQuery()) : null"
+                                 :disabled="$this->neighbours['previous'] === null" wire:navigate
+                                 data-test="previous-photo-button">
+                        {{ __('Previous') }}
+                    </flux:button>
+
+                    <flux:text class="text-sm tabular-nums" data-test="photo-position">
+                        {{ __(':position of :total', ['position' => $this->neighbours['position'], 'total' => $this->neighbours['total']]) }}
+                    </flux:text>
+
+                    <flux:button size="sm" icon-trailing="chevron-right"
+                                 :href="$this->neighbours['next'] ? route('admin.photos.edit', ['photo' => $this->neighbours['next']] + $this->listQuery()) : null"
+                                 :disabled="$this->neighbours['next'] === null" wire:navigate
+                                 data-test="next-photo-button">
+                        {{ __('Next') }}
+                    </flux:button>
+                </div>
+            @endif
+        </div>
     </div>
 
     <div class="grid gap-8 lg:grid-cols-2">
@@ -198,7 +308,7 @@ class extends Component {
 
         <div class="space-y-6">
             <form wire:submit="save" class="space-y-6">
-                <flux:input wire:model="title" :label="__('Title')" type="text" required/>
+                <flux:input wire:model="title" :label="__('Title')" type="text" required autofocus/>
 
                 <flux:textarea wire:model="description" :label="__('Description')" rows="4"/>
 
@@ -213,8 +323,16 @@ class extends Component {
                 </flux:field>
 
                 <div class="flex flex-wrap items-center gap-3">
-                    <flux:button type="submit" variant="primary"
-                                 data-test="save-photo-button">{{ __('Save') }}</flux:button>
+                    @if ($this->neighbours && $this->neighbours['next'] !== null)
+                        <flux:button type="button" variant="primary" wire:click="saveAndNext"
+                                     icon-trailing="arrow-right"
+                                     data-test="save-and-next-button">{{ __('Save & next') }}</flux:button>
+
+                        <flux:button type="submit" data-test="save-photo-button">{{ __('Save') }}</flux:button>
+                    @else
+                        <flux:button type="submit" variant="primary"
+                                     data-test="save-photo-button">{{ __('Save') }}</flux:button>
+                    @endif
 
                     <flux:button wire:click="refreshExif" icon="arrow-path" data-test="refresh-exif-button">
                         {{ __('Read date from image') }}

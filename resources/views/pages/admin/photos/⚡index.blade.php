@@ -3,7 +3,6 @@
 use App\Models\Gallery;
 use App\Models\Photo;
 use Flux\Flux;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
@@ -80,31 +79,24 @@ class extends Component {
     #[Computed]
     public function photos(): LengthAwarePaginator
     {
-        $query = Photo::query()
+        return Photo::query()
             ->with(['gallery', 'media'])
-            ->withAvg('ratings', 'stars')
-            ->withCount('ratings');
+            ->adminList($this->search, $this->galleryId, $this->sort)
+            ->paginate(20);
+    }
 
-        if ($this->galleryId !== '') {
-            $query->where('gallery_id', (int)$this->galleryId);
-        }
-
-        if (filled($this->search)) {
-            $term = '%' . trim($this->search) . '%';
-
-            $query->where(fn(Builder $inner) => $inner->where('title', 'like', $term)->orWhere('sku', 'like', $term));
-        }
-
-        match ($this->sort) {
-            'oldest' => $query->orderBy('id'),
-            'views' => $query->orderByDesc('views_count')->orderByDesc('id'),
-            'rating' => $query->orderByDesc('ratings_avg_stars')->orderByDesc('ratings_count')->orderByDesc('id'),
-            'title' => $query->orderBy('title')->orderBy('id'),
-            'sku' => $query->orderBy('sku'),
-            default => $query->orderByDesc('id'),
-        };
-
-        return $query->paginate(20);
+    /**
+     * The current filters, so that the edit page can step through the images in the same order.
+     *
+     * @return array<string, string>
+     */
+    public function listQuery(): array
+    {
+        return array_filter([
+            'search' => $this->search,
+            'galleryId' => $this->galleryId,
+            'sort' => $this->sort === 'newest' ? '' : $this->sort,
+        ], fn(string $value): bool => $value !== '');
     }
 
     public function confirmDelete(int $id): void
@@ -262,7 +254,7 @@ class extends Component {
                         </flux:table.cell>
 
                         <flux:table.cell>
-                            <a href="{{ route('admin.photos.edit', $photo) }}" wire:navigate
+                            <a href="{{ route('admin.photos.edit', ['photo' => $photo] + $this->listQuery()) }}" wire:navigate
                                class="flex items-center gap-3">
                                 <img src="{{ $photo->thumbUrl() }}" alt="" class="size-14 shrink-0 rounded object-cover"
                                      loading="lazy"/>
@@ -300,7 +292,7 @@ class extends Component {
                         <flux:table.cell align="end">
                             <div class="flex items-center justify-end gap-1">
                                 <flux:button size="sm" variant="ghost" icon="pencil-square"
-                                             :href="route('admin.photos.edit', $photo)" wire:navigate
+                                             :href="route('admin.photos.edit', ['photo' => $photo] + $this->listQuery())" wire:navigate
                                              :aria-label="__('Edit :title', ['title' => $photo->title])"/>
 
                                 <flux:button size="sm" variant="ghost" icon="trash"
