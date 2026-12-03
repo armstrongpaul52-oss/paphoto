@@ -144,6 +144,32 @@ function API.galleries(settings)
 	return get(settings, '/galleries')
 end
 
+-- Passwords may only travel over an encrypted connection. Plain http is accepted for
+-- the computer itself and for local development addresses (localhost, 127.0.0.1, *.test).
+function API.isSecure(settings)
+	local url = baseUrl(settings):lower()
+
+	if url:find('^https://') then
+		return true
+	end
+
+	local host = url:match('^http://([^/:]+)')
+
+	return host ~= nil and (host == 'localhost' or host == '127.0.0.1' or host:find('%.test$') ~= nil or host:find('%.localhost$') ~= nil)
+end
+
+-- Creates a gallery. fields: name, code, and optionally description and password.
+-- A gallery with a password is a client gallery, one without is public.
+function API.createGallery(settings, fields)
+	return send(settings, 'POST', '/galleries', fields)
+end
+
+-- Edits a gallery. fields: any of name, description, password (replaces the password)
+-- and remove_password = true (removes it and makes the gallery public).
+function API.updateGallery(settings, galleryId, fields)
+	return send(settings, 'PATCH', '/galleries/' .. tostring(galleryId), fields)
+end
+
 -- Adds a new image. Title and description are optional.
 function API.uploadPhoto(settings, galleryId, filePath, fileName, title, description)
 	local fields = { { 'gallery_id', tostring(galleryId) } }

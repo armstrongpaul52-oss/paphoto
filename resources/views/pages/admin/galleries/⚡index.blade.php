@@ -93,7 +93,7 @@ class extends Component {
 
             Gallery::query()->create([
                 'name' => $validated['name'],
-                'slug' => $this->uniqueSlug($validated['name']),
+                'slug' => Gallery::uniqueSlug($validated['name']),
                 'code' => $validated['code'],
                 'description' => filled($validated['description']) ? $validated['description'] : null,
                 'password' => filled($validated['password']) ? $validated['password'] : null,
@@ -166,20 +166,6 @@ class extends Component {
         $this->reset('editingId', 'name', 'code', 'description', 'password', 'removePassword', 'hasPassword');
 
         $this->resetValidation();
-    }
-
-    private function uniqueSlug(string $name): string
-    {
-        $base = Str::slug($name) ?: 'gallery';
-        $slug = $base;
-        $suffix = 2;
-
-        while (Gallery::query()->where('slug', $slug)->exists()) {
-            $slug = "{$base}-{$suffix}";
-            $suffix++;
-        }
-
-        return $slug;
     }
 }; ?>
 

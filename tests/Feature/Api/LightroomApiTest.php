@@ -4,6 +4,7 @@ use App\Models\Gallery;
 use App\Models\Photo;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -53,6 +54,144 @@ describe('galleries', function () {
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonFragment(['id' => $this->wildlife->id, 'name' => 'Wildlife', 'code' => 'WLD', 'photos_count' => 1]);
+    });
+});
+
+describe('creating and editing galleries', function () {
+    test('creates a public gallery', function () {
+        asAdminWithToken();
+
+        $this->postJson('/api/v1/galleries', ['name' => 'Street Life', 'code' => 'str', 'description' => 'City scenes'])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Street Life')
+            ->assertJsonPath('data.code', 'STR')
+            ->assertJsonPath('data.slug', 'street-life')
+            ->assertJsonPath('data.protected', false);
+
+        $gallery = Gallery::query()->where('code', 'STR')->firstOrFail();
+
+        expect($gallery->password)->toBeNull()
+            ->and($gallery->description)->toBe('City scenes');
+    });
+
+    test('creates a client gallery with a hashed password that is never returned', function () {
+        asAdminWithToken();
+
+        $response = $this->postJson('/api/v1/galleries', ['name' => 'Smith Wedding', 'code' => 'SMW', 'password' => 'secret-pass'])
+            ->assertCreated()
+            ->assertJsonPath('data.protected', true);
+
+        expect($response->getContent())->not->toContain('secret-pass')->not->toContain('password"');
+
+        $gallery = Gallery::query()->where('code', 'SMW')->firstOrFail();
+
+        expect($gallery->isProtected())->toBeTrue()
+            ->and($gallery->password)->not->toBe('secret-pass')
+            ->and(Hash::check('secret-pass', $gallery->password))->toBeTrue();
+    });
+
+    test('gives a gallery with a taken name its own slug', function () {
+        asAdminWithToken();
+        $this->wildlife->update(['slug' => 'wildlife']);
+
+        $this->postJson('/api/v1/galleries', ['name' => 'Wildlife', 'code' => 'WL2'])
+            ->assertCreated()
+            ->assertJsonPath('data.slug', 'wildlife-2');
+    });
+
+    test('rejects a bad or taken code, a missing name and a short password', function () {
+        asAdminWithToken();
+
+        $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'A'])->assertJsonValidationErrors('code');
+        $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'TOOLONG1'])->assertJsonValidationErrors('code');
+        $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'WLD'])->assertJsonValidationErrors('code');
+        $this->postJson('/api/v1/galleries', ['code' => 'NEW'])->assertJsonValidationErrors('name');
+        $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'NEW', 'password' => 'abc'])->assertJsonValidationErrors('password');
+    });
+
+    test('sets and replaces a password', function () {
+        asAdminWithToken();
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['password' => 'first-pass'])
+            ->assertOk()
+            ->assertJsonPath('data.protected', true);
+
+        expect(Hash::check('first-pass', $this->wildlife->refresh()->password))->toBeTrue();
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['password' => 'second-pass'])->assertOk();
+
+        expect(Hash::check('second-pass', $this->wildlife->refresh()->password))->toBeTrue();
+    });
+
+    test('removes an existing password and makes the gallery public', function () {
+        asAdminWithToken();
+        $this->wildlife->update(['password' => 'secret-pass']);
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['remove_password' => true])
+            ->assertOk()
+            ->assertJsonPath('data.protected', false);
+
+        expect($this->wildlife->refresh()->password)->toBeNull()
+            ->and(Gallery::query()->listed()->whereKey($this->wildlife->id)->exists())->toBeTrue();
+    });
+
+    test('removes a password through the method override Lightroom uses', function () {
+        asAdminWithToken();
+        $this->wildlife->update(['password' => 'secret-pass']);
+
+        $this->postJson("/api/v1/galleries/{$this->wildlife->id}", ['remove_password' => true], ['X-HTTP-Method-Override' => 'PATCH'])
+            ->assertOk()
+            ->assertJsonPath('data.protected', false);
+    });
+
+    test('an empty password never removes the password', function () {
+        asAdminWithToken();
+        $this->wildlife->update(['password' => 'secret-pass']);
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['password' => ''])->assertOk();
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['name' => 'Wild'])->assertOk();
+
+        expect($this->wildlife->refresh()->isProtected())->toBeTrue();
+    });
+
+    test('rejects sending a password together with remove_password', function () {
+        asAdminWithToken();
+        $this->wildlife->update(['password' => 'secret-pass']);
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['password' => 'other-pass', 'remove_password' => true])
+            ->assertJsonValidationErrors('password');
+
+        expect(Hash::check('secret-pass', $this->wildlife->refresh()->password))->toBeTrue();
+    });
+
+    test('renames a gallery without touching its slug or code, and can clear the description', function () {
+        asAdminWithToken();
+        $this->wildlife->update(['description' => 'Birds']);
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['name' => 'Wild Life', 'description' => ''])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Wild Life');
+
+        $this->wildlife->refresh();
+
+        expect($this->wildlife->slug)->not->toBe('wild-life')
+            ->and($this->wildlife->code)->toBe('WLD')
+            ->and($this->wildlife->description)->toBeNull();
+    });
+
+    test('gallery changes need an admin token', function () {
+        $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'XX'])->assertUnauthorized();
+
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'XX'])->assertForbidden();
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['remove_password' => true])->assertForbidden();
+    });
+
+    test('an unknown gallery is not found', function () {
+        asAdminWithToken();
+
+        $this->patchJson('/api/v1/galleries/99999', ['name' => 'X'])->assertNotFound();
     });
 });
 

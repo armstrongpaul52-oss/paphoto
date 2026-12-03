@@ -151,65 +151,251 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
 	}
 end
 
--- The settings of a published collection: the gallery it is published to.
+-- The value of the gallery menu that stands for "create a new gallery".
+local NEW_GALLERY = 'new'
+
+-- The galleries to offer. They are loaded from the website when the window opens (so a
+-- gallery made a moment ago is there), and fall back to the list saved by "Connect".
+local function currentGalleries(publishSettings)
+	if LrTasks.canYield() and (publishSettings.siteUrl or '') ~= '' and (publishSettings.token or '') ~= '' then
+		local response = API.galleries(publishSettings)
+
+		if response.ok and response.data and type(response.data.data) == 'table' then
+			return response.data.data
+		end
+	end
+
+	return galleriesOf(publishSettings)
+end
+
+-- The settings of a published collection: the gallery it is published to, and for that
+-- gallery an optional password. The password fields are only used while the window is
+-- closed and are emptied straight away, so the password is never kept.
 function provider.viewForCollectionSettings(f, publishSettings, info)
 	local collectionSettings = assert(info.collectionSettings)
-	local galleries = galleriesOf(publishSettings)
+	local galleries = currentGalleries(publishSettings)
 	local items = { { title = 'Choose a gallery…', value = '' } }
+	local protectedById = {}
+	local known = {}
 
 	for _, gallery in ipairs(galleries) do
-		items[#items + 1] = { title = gallery.name, value = tostring(gallery.id) }
+		local id = tostring(gallery.id)
+
+		known[id] = true
+		protectedById[id] = gallery.protected == true
+		items[#items + 1] = {
+			title = gallery.name .. (gallery.protected and '  (password)' or ''),
+			value = id,
+		}
 
 		-- A collection named like a gallery is linked to it by default.
 		if (collectionSettings.galleryId == nil or collectionSettings.galleryId == '')
 			and info.name and gallery.name:lower() == info.name:lower() then
-			collectionSettings.galleryId = tostring(gallery.id)
+			collectionSettings.galleryId = id
 		end
 	end
+
+	-- A gallery chosen earlier that is missing from the list (the website could not be reached).
+	local chosen = collectionSettings.galleryId
+
+	if chosen and chosen ~= '' and chosen ~= NEW_GALLERY and not known[tostring(chosen)] then
+		items[#items + 1] = { title = 'Gallery ' .. tostring(chosen), value = tostring(chosen) }
+	end
+
+	items[#items + 1] = { title = '＋ Create a new gallery…', value = NEW_GALLERY }
 
 	if collectionSettings.galleryId == nil then
 		collectionSettings.galleryId = ''
 	end
 
-	if #galleries == 0 then
-		return f:column {
-			spacing = f:control_spacing(),
-			f:static_text {
-				title = 'No galleries are known yet. Close this window, open the settings of the paphoto service and press "Connect and load galleries".',
-				width_in_chars = 50,
-				height_in_lines = 3,
-			},
-		}
+	if collectionSettings.newGalleryName == nil or collectionSettings.newGalleryName == '' then
+		collectionSettings.newGalleryName = info.name or ''
+	end
+
+	collectionSettings.newGalleryCode = collectionSettings.newGalleryCode or ''
+	collectionSettings.galleryPassword = ''
+	collectionSettings.removePassword = false
+
+	local function isNew(value)
+		return value == NEW_GALLERY
+	end
+
+	local function isExisting(value)
+		return value ~= nil and value ~= '' and value ~= NEW_GALLERY
+	end
+
+	local function canRemovePassword(value)
+		return isExisting(value) and protectedById[tostring(value)] ~= false
+	end
+
+	local function chosenGallery(value)
+		return value ~= nil and value ~= ''
+	end
+
+	local function galleryBinding(transform)
+		return bind { key = 'galleryId', object = collectionSettings, transform = transform }
 	end
 
 	return f:column {
 		spacing = f:control_spacing(),
+
 		f:row {
-			f:static_text { title = 'Gallery', alignment = 'right', width = 60 },
+			f:static_text { title = 'Gallery', alignment = 'right', width = 90 },
 			f:popup_menu {
 				value = bind { key = 'galleryId', object = collectionSettings },
 				items = items,
 				width_in_chars = 30,
 			},
 		},
+
 		f:static_text {
 			title = 'Photos in this collection are published to this gallery on the website.',
 			width_in_chars = 50,
 			height_in_lines = 2,
 		},
+
+		-- Only shown when "Create a new gallery…" is chosen.
+		f:column {
+			visible = galleryBinding(isNew),
+			spacing = f:control_spacing(),
+
+			f:row {
+				f:static_text { title = 'Name', alignment = 'right', width = 90 },
+				f:edit_field { value = bind { key = 'newGalleryName', object = collectionSettings }, width_in_chars = 30 },
+			},
+			f:row {
+				f:static_text { title = 'Code', alignment = 'right', width = 90 },
+				f:edit_field {
+					value = bind { key = 'newGalleryCode', object = collectionSettings },
+					width_in_chars = 8,
+					tooltip = 'Two to six capital letters or digits, for example PEO. It starts every image SKU and cannot be changed later.',
+				},
+				f:static_text { title = 'For example PEO (cannot be changed later)', width_in_chars = 30 },
+			},
+		},
+
+		-- Shown for a new gallery and for an existing one.
+		f:column {
+			visible = galleryBinding(chosenGallery),
+			spacing = f:control_spacing(),
+
+			f:row {
+				f:static_text { title = 'Password', alignment = 'right', width = 90 },
+				f:password_field { value = bind { key = 'galleryPassword', object = collectionSettings }, width_in_chars = 30 },
+			},
+			f:row {
+				f:static_text { title = '', width = 90 },
+				f:static_text {
+					title = 'Optional. A gallery with a password is a hidden client gallery. Leave empty to keep a public gallery public, or to keep the current password. At least 6 characters.',
+					width_in_chars = 40,
+					height_in_lines = 3,
+				},
+			},
+		},
+
+		-- Only shown for an existing gallery that has a password.
+		f:row {
+			visible = galleryBinding(canRemovePassword),
+			f:static_text { title = '', width = 90 },
+			f:checkbox {
+				title = 'Remove the password and make this gallery public',
+				value = bind { key = 'removePassword', object = collectionSettings },
+			},
+		},
 	}
 end
 
--- Moves the photos already published from this collection when its gallery is changed.
+-- Applies the gallery part of the window when it is saved: creates the new gallery, or
+-- sets or removes the password of the chosen one. Returns the gallery to publish to.
+local function applyGallerySettings(publishSettings, collectionSettings)
+	local galleryId = collectionSettings.galleryId or ''
+	local password = collectionSettings.galleryPassword or ''
+	local removePassword = collectionSettings.removePassword == true
+
+	-- The password is never kept in the collection's settings.
+	collectionSettings.galleryPassword = ''
+	collectionSettings.removePassword = false
+
+	-- A password is only sent over an encrypted connection.
+	if password ~= '' and galleryId ~= '' and not API.isSecure(publishSettings) then
+		report('paphoto', 'The password was not sent, because the site address does not start with https://. Use the https address in the settings of the paphoto service.', 'warning')
+
+		return galleryId == NEW_GALLERY and '' or galleryId
+	end
+
+	if galleryId == NEW_GALLERY then
+		local fields = {
+			name = collectionSettings.newGalleryName or '',
+			code = collectionSettings.newGalleryCode or '',
+		}
+
+		if password ~= '' then
+			fields.password = password
+		end
+
+		local created = API.createGallery(publishSettings, fields)
+
+		if created.ok and created.data and created.data.data then
+			local gallery = created.data.data
+
+			collectionSettings.galleryId = tostring(gallery.id)
+			collectionSettings.newGalleryName = ''
+			collectionSettings.newGalleryCode = ''
+
+			report(
+				'paphoto',
+				string.format(
+					'Created the %s gallery "%s".',
+					gallery.protected and 'password protected' or 'public',
+					tostring(gallery.name)
+				),
+				'info'
+			)
+
+			return tostring(gallery.id)
+		end
+
+		-- Keep what was typed so that the window can be opened again to fix it.
+		report('paphoto', 'The gallery was not created: ' .. tostring(created.message), 'critical')
+
+		return ''
+	end
+
+	if galleryId ~= '' and (password ~= '' or removePassword) then
+		local fields = removePassword and { remove_password = true } or { password = password }
+		local updated = API.updateGallery(publishSettings, galleryId, fields)
+
+		if updated.ok then
+			report(
+				'paphoto',
+				removePassword and 'The password was removed. The gallery is now public.' or 'The password was changed.',
+				'info'
+			)
+		else
+			report('paphoto', 'The password was not changed: ' .. tostring(updated.message), 'critical')
+		end
+	end
+
+	return galleryId
+end
+
+-- Creates a gallery or changes its password if asked to, then moves the photos already
+-- published from this collection when its gallery is changed.
 function provider.updateCollectionSettings(publishSettings, info)
 	local collection = info.publishedCollection
-	local galleryId = info.collectionSettings and info.collectionSettings.galleryId
+	local collectionSettings = info.collectionSettings
 
-	if not collection or not galleryId or galleryId == '' then
+	if not collectionSettings then
 		return
 	end
 
 	local move = function()
+		local galleryId = applyGallerySettings(publishSettings, collectionSettings)
+
+		if not collection or galleryId == '' or galleryId == NEW_GALLERY then
+			return
+		end
+
 		local failed = 0
 
 		for _, published in ipairs(collection:getPublishedPhotos()) do
@@ -287,6 +473,11 @@ function provider.processRenderedPhotos(functionContext, exportContext)
 	local settings = exportContext.propertyTable
 	local info = exportContext.publishedCollectionInfo
 	local galleryId = info.collectionSettings and info.collectionSettings.galleryId or ''
+
+	if galleryId == NEW_GALLERY then
+		galleryId = ''
+	end
+
 	local count = exportSession:countRenditions()
 
 	local progress = exportContext:configureProgress {

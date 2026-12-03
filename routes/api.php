@@ -23,6 +23,8 @@ Route::middleware(['auth:sanctum', 'can:access-admin'])
         Route::get('ping', PingController::class)->name('ping');
 
         Route::get('galleries', [GalleryController::class, 'index'])->name('galleries.index');
+        Route::post('galleries', [GalleryController::class, 'store'])->name('galleries.store');
+        Route::patch('galleries/{gallery:id}', [GalleryController::class, 'update'])->name('galleries.update');
 
         Route::get('photos', [PhotoController::class, 'index'])->name('photos.index');
         Route::post('photos', [PhotoController::class, 'store'])->name('photos.store');

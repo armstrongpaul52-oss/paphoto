@@ -149,6 +149,40 @@ local failed, message = API.findPhotos(settings, { '1' })
 check('lookup failure', failed, false)
 check('lookup failure message', message, 'Server Error')
 
+-- Galleries and passwords
+calls = {}
+reply = { body = '{"data":{"id":7,"protected":true}}', headers = { status = 201 } }
+local created = API.createGallery(settings, { name = 'Weddings', code = 'WED', password = 'secret-pass' })
+
+check('create gallery ok', created.ok, true)
+check('create gallery id', created.data.data.id, 7)
+check('create gallery url', calls[1].url, 'https://example.test/api/v1/galleries')
+check('create gallery method', header(calls[1], 'X-HTTP-Method-Override'), 'POST')
+check('create gallery sends the password', calls[1].body:find('"password":"secret-pass"', 1, true) ~= nil, true)
+
+calls = {}
+reply = { body = '{"data":{"id":7,"protected":false}}', headers = { status = 200 } }
+local removed = API.updateGallery(settings, 7, { remove_password = true })
+
+check('remove password ok', removed.ok, true)
+check('update gallery url', calls[1].url, 'https://example.test/api/v1/galleries/7')
+check('update gallery method', header(calls[1], 'X-HTTP-Method-Override'), 'PATCH')
+check('remove password body', calls[1].body, '{"remove_password":true}')
+
+reply = { body = '{"message":"The code has already been taken.","errors":{"code":["The code has already been taken."]}}', headers = { status = 422 } }
+local taken = API.createGallery(settings, { name = 'X', code = 'WED' })
+
+check('taken code is not ok', taken.ok, false)
+check('taken code message', taken.message, 'The code has already been taken.')
+
+-- Passwords only travel over https (or a local address)
+check('https is secure', API.isSecure({ siteUrl = 'https://example.com' }), true)
+check('a bare address becomes https', API.isSecure({ siteUrl = 'example.com' }), true)
+check('http is not secure', API.isSecure({ siteUrl = 'http://example.com' }), false)
+check('http localhost is allowed', API.isSecure({ siteUrl = 'http://localhost:8000' }), true)
+check('http .test is allowed', API.isSecure({ siteUrl = 'http://paphoto.test' }), true)
+check('http lookalike is not allowed', API.isSecure({ siteUrl = 'http://evil.test.example.com' }), false)
+
 if failures > 0 then
 	print(failures .. ' failure(s)')
 	os.exit(1)
