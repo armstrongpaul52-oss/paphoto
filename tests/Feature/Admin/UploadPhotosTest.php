@@ -353,3 +353,30 @@ test('members cannot add images', function () {
 
     expect(Photo::query()->count())->toBe(0);
 });
+
+test('after a batch of images the review list shows a title and description for every image', function () {
+    $files = collect(range(1, 6))
+        ->map(fn (int $number) => UploadedFile::fake()->createWithContent("image-{$number}.jpg", jpegWithExif()))
+        ->all();
+
+    $component = Livewire::test('pages::admin.photos.upload')
+        ->set('galleryId', (string) $this->gallery->id)
+        ->set('files', $files);
+
+    foreach (range(1, 6) as $attempt) {
+        $component->call('save');
+    }
+
+    $component
+        ->assertSet('processing', false)
+        ->assertSet('failed', [])
+        ->assertSeeHtml('wire:key="upload-review"')
+        ->assertDontSeeHtml('wire:key="upload-dropzone"')
+        ->assertSee('Save details');
+
+    expect(substr_count($component->html(), 'data-test="created-photo"'))->toBe(6)
+        ->and($component->html())->toContain('details.1.title')
+        ->and($component->html())->toContain('details.6.description');
+
+    $component->set('details.1.title', 'Changed')->call('saveDetails')->assertHasNoErrors();
+});

@@ -254,7 +254,7 @@ class extends Component {
             </flux:callout.text>
         </flux:callout>
     @elseif (! $processing && ($created !== [] || $failed !== []))
-        <flux:card class="space-y-6" data-test="review">
+        <flux:card wire:key="upload-review" class="space-y-6" data-test="review">
             <div>
                 <flux:heading size="lg" level="2">
                     {{ $created === [] ? __('No images were added') : trans_choice(':count image added|:count images added', count($created)) }}
@@ -333,7 +333,7 @@ class extends Component {
             $placeholder = __('Drag & drop your photos here, or').' <span class="filepond--label-action">'.__('browse').'</span>';
         @endphp
 
-        <flux:card class="space-y-6">
+        <flux:card wire:key="upload-dropzone" class="space-y-6">
             <flux:field>
                 <flux:label>{{ __('Gallery') }}</flux:label>
 
