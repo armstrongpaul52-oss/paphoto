@@ -355,7 +355,7 @@ test('members cannot add images', function () {
 });
 
 test('after a batch of images the review list shows a title and description for every image', function () {
-    $files = collect(range(1, 6))
+    $files = collect(range(1, 12))
         ->map(fn (int $number) => UploadedFile::fake()->createWithContent("image-{$number}.jpg", jpegWithExif()))
         ->all();
 
@@ -363,20 +363,36 @@ test('after a batch of images the review list shows a title and description for 
         ->set('galleryId', (string) $this->gallery->id)
         ->set('files', $files);
 
-    foreach (range(1, 6) as $attempt) {
+    foreach (range(1, 12) as $attempt) {
         $component->call('save');
     }
 
     $component
         ->assertSet('processing', false)
         ->assertSet('failed', [])
+        ->assertNotDispatched('filepond-reset-files')
         ->assertSeeHtml('wire:key="upload-review"')
         ->assertDontSeeHtml('wire:key="upload-dropzone"')
         ->assertSee('Save details');
 
-    expect(substr_count($component->html(), 'data-test="created-photo"'))->toBe(6)
+    expect(substr_count($component->html(), 'data-test="created-photo"'))->toBe(12)
         ->and($component->html())->toContain('details.1.title')
-        ->and($component->html())->toContain('details.6.description');
+        ->and($component->html())->toContain('details.12.description');
 
     $component->set('details.1.title', 'Changed')->call('saveDetails')->assertHasNoErrors();
+});
+
+test('while images are being added the page retries a request the server answered with an error', function () {
+    $files = collect(range(1, 3))
+        ->map(fn (int $number) => UploadedFile::fake()->createWithContent("image-{$number}.jpg", jpegWithExif()))
+        ->all();
+
+    Livewire::test('pages::admin.photos.upload')
+        ->set('galleryId', (string) $this->gallery->id)
+        ->set('files', $files)
+        ->call('save')
+        ->assertSet('processing', true)
+        ->assertSeeHtml('data-test="progress"')
+        ->assertSeeHtml("\$interceptAction('save'")
+        ->assertSeeHtml('data-test="upload-stalled"');
 });

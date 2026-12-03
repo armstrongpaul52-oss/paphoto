@@ -212,9 +212,11 @@ class extends Component {
 
     private function finish(): void
     {
+        // The files are already gone from the list, and the review that follows
+        // replaces the drop zone. The drop zone is deliberately not reset: that
+        // makes the browser send a removal request for every uploaded file just
+        // as the review is drawn, which breaks the page for larger batches.
         $this->processing = false;
-
-        $this->resetFilePond('files');
 
         if ($this->created !== []) {
             Flux::toast(variant: 'success', text: trans_choice(':count image added.|:count images added.', count($this->created)));
@@ -372,13 +374,62 @@ class extends Component {
                     $percent = $total > 0 ? (int) round($done / $total * 100) : 0;
                 @endphp
 
-                <div class="space-y-2" data-test="progress">
+                {{-- Every image is added by its own request, and the next one is only asked for when the previous one is answered. When the server is briefly overloaded (503) or the connection drops, the chain would stop for good, so a failed request is repeated a few times. --}}
+                <div
+                    class="space-y-2"
+                    data-test="progress"
+                    x-data="{
+                        retries: 0,
+                        stalled: false,
+                        stop: null,
+                        init() {
+                            this.stop = this.$wire.$interceptAction('save', ({ onSuccess, onError, onFailure }) => {
+                                onSuccess(() => {
+                                    this.retries = 0
+                                    this.stalled = false
+                                })
+
+                                onError(({ response, preventDefault }) => {
+                                    if (response.status < 500 && response.status !== 429) return
+
+                                    if (this.retry()) preventDefault()
+                                })
+
+                                onFailure(() => this.retry())
+                            })
+                        },
+                        retry() {
+                            if (this.retries >= 4) {
+                                this.stalled = true
+
+                                return false
+                            }
+
+                            this.retries++
+
+                            setTimeout(() => this.$wire.save(), this.retries * 2000)
+
+                            return true
+                        },
+                        destroy() {
+                            this.stop?.()
+                        },
+                    }"
+                >
                     <div class="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
                         <div class="h-full rounded-full bg-sky-500 transition-all" style="width: {{ $percent }}%"></div>
                     </div>
 
                     <flux:text
                         class="text-sm">{{ __('Adding images: :done of :total', ['done' => $done, 'total' => $total]) }}</flux:text>
+
+                    <flux:text x-show="retries > 0 && ! stalled" x-cloak class="text-sm text-amber-600 dark:text-amber-400">
+                        {{ __('The server is busy. Trying again…') }}
+                    </flux:text>
+
+                    <flux:text x-show="stalled" x-cloak class="text-sm text-red-600 dark:text-red-400" data-test="upload-stalled">
+                        {{ __('The server is not responding. Reload the page and check the images list before trying again.') }}
+                    </flux:text>
                 </div>
             @else
                 <flux:button variant="primary" icon="arrow-up-tray" wire:click="save" data-test="add-images-button">
