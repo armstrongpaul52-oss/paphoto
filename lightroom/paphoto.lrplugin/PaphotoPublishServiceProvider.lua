@@ -468,15 +468,34 @@ local function publishPhoto(settings, rendition, path, galleryId)
 	return nil, created.message or 'The website sent an unexpected answer.'
 end
 
+-- The gallery to publish to: the one chosen in the settings of the collection. When none was
+-- saved (a collection made before it was chosen, or settings that were not stored), a gallery
+-- with the same name as the collection is used.
+local function galleryForCollection(settings, info)
+	local galleryId = info.collectionSettings and info.collectionSettings.galleryId or ''
+
+	if galleryId ~= '' and galleryId ~= NEW_GALLERY then
+		return tostring(galleryId)
+	end
+
+	local name = (info.name or ''):lower()
+
+	if name ~= '' then
+		for _, gallery in ipairs(currentGalleries(settings)) do
+			if tostring(gallery.name):lower() == name then
+				return tostring(gallery.id)
+			end
+		end
+	end
+
+	return ''
+end
+
 function provider.processRenderedPhotos(functionContext, exportContext)
 	local exportSession = exportContext.exportSession
 	local settings = exportContext.propertyTable
 	local info = exportContext.publishedCollectionInfo
-	local galleryId = info.collectionSettings and info.collectionSettings.galleryId or ''
-
-	if galleryId == NEW_GALLERY then
-		galleryId = ''
-	end
+	local galleryId = galleryForCollection(settings, info)
 
 	local count = exportSession:countRenditions()
 
@@ -499,7 +518,10 @@ function provider.processRenderedPhotos(functionContext, exportContext)
 		if not rendered then
 			rendition:uploadFailed(pathOrMessage)
 		elseif galleryId == '' then
-			rendition:uploadFailed('Choose a gallery in the settings of this collection first.')
+			rendition:uploadFailed(string.format(
+				'No gallery is set for the collection "%s". Right-click the collection, choose Edit Collection, pick a gallery (or create one) and click Save, then publish again.',
+				tostring(info.name or '')
+			))
 			LrFileUtils.delete(pathOrMessage)
 		else
 			local remote, message = publishPhoto(settings, rendition, pathOrMessage, galleryId)
