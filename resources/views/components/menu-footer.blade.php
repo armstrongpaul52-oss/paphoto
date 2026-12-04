@@ -12,6 +12,11 @@
         <a href="{{ route('contact') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Contact') }}</a>
     </nav>
 
+    <nav aria-label="{{ __('Legal') }}" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <a href="{{ route('privacy') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Privacy') }}</a>
+        <a href="{{ route('cookies') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Cookies') }}</a>
+    </nav>
+
     <nav aria-label="{{ __('Social media') }}" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         @foreach (array_filter(config('portfolio.social')) as $network => $url)
             <a

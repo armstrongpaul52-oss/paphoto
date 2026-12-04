@@ -38,6 +38,7 @@
                 required
                 autocomplete="new-password"
                 :placeholder="__('Password')"
+                :description="__('At least 12 characters, with upper and lower case letters, a number and a symbol.')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 viewable
             />
@@ -53,6 +54,22 @@
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 viewable
             />
+
+            <!-- Emails about new images -->
+            <flux:checkbox
+                name="notify_new_photos"
+                value="1"
+                :checked="(bool) old('notify_new_photos')"
+                :label="__('Email me when new images are added')"
+                :description="__('Optional. You can unsubscribe at any time.')"
+            />
+
+            <flux:text class="text-xs">
+                {{ __('By creating an account you agree to how we use your data, as described in the') }}
+                <flux:link :href="route('privacy')" wire:navigate>{{ __('privacy policy') }}</flux:link>
+                {{ __('and the') }}
+                <flux:link :href="route('cookies')" wire:navigate>{{ __('cookie policy') }}</flux:link>.
+            </flux:text>
 
             <div class="flex items-center justify-end">
                 <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">

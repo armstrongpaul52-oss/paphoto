@@ -25,6 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $name
  * @property string $email
  * @property bool $is_admin
+ * @property bool $notify_new_photos
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -34,7 +35,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'notify_new_photos'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -48,6 +49,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     protected $attributes = [
         'is_admin' => false,
+        'notify_new_photos' => false,
     ];
 
     /**
@@ -61,6 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'notify_new_photos' => 'boolean',
         ];
     }
 
@@ -78,6 +81,17 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function favoritePhotos(): BelongsToMany
     {
         return $this->belongsToMany(Photo::class, 'favorites')->withTimestamps();
+    }
+
+    /**
+     * Verified users who asked to be emailed about new images.
+     *
+     * @param  Builder<User>  $query
+     */
+    #[Scope]
+    protected function newPhotoSubscribers(Builder $query): void
+    {
+        $query->where('notify_new_photos', true)->whereNotNull('email_verified_at');
     }
 
     /**

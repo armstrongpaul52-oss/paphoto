@@ -184,6 +184,7 @@ new #[Title('Security settings')] class extends Component {
             <flux:input
                 wire:model="password"
                 :label="__('New password')"
+                :description="__('At least 12 characters, with upper and lower case letters, a number and a symbol.')"
                 type="password"
                 required
                 autocomplete="new-password"

@@ -23,6 +23,7 @@
             <!-- Password -->
             <flux:input
                 name="password"
+                :description="__('At least 12 characters, with upper and lower case letters, a number and a symbol.')"
                 :label="__('Password')"
                 type="password"
                 required

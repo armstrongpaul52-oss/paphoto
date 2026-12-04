@@ -28,6 +28,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property int|null $width
  * @property int|null $height
  * @property int $views_count
+ * @property Carbon|null $announced_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Gallery $gallery
@@ -67,6 +68,7 @@ class Photo extends Model implements HasMedia
             'width' => 'integer',
             'height' => 'integer',
             'views_count' => 'integer',
+            'announced_at' => 'datetime',
         ];
     }
 

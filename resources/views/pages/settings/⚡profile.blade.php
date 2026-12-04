@@ -15,6 +15,7 @@ new #[Title('Profile settings')] class extends Component {
 
     public string $name = '';
     public string $email = '';
+    public bool $notifyNewPhotos = false;
 
     /**
      * Mount the component.
@@ -23,6 +24,7 @@ new #[Title('Profile settings')] class extends Component {
     {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
+        $this->notifyNewPhotos = Auth::user()->notify_new_photos;
     }
 
     /**
@@ -36,9 +38,16 @@ new #[Title('Profile settings')] class extends Component {
             $this->email = Str::lower($this->email);
         }
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate([
+            ...$this->profileRules($user->id),
+            'notifyNewPhotos' => ['boolean'],
+        ]);
 
-        $user->fill($validated);
+        $user->fill([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'notify_new_photos' => $validated['notifyNewPhotos'],
+        ]);
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
@@ -111,6 +120,13 @@ new #[Title('Profile settings')] class extends Component {
                     </div>
                 @endif
             </div>
+
+            <flux:switch
+                wire:model="notifyNewPhotos"
+                :label="__('Email me when new images are added')"
+                :description="__('One email for each batch of new images. Every email has an unsubscribe link.')"
+                data-test="notify-new-photos"
+            />
 
             <div class="flex items-center gap-4">
                 <div class="flex items-center justify-end">

@@ -16,8 +16,8 @@ test('new users can register', function () {
     $response = $this->post(route('register.store'), [
         'name' => 'John Doe',
         'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'Str0ng!Passw0rd',
+        'password_confirmation' => 'Str0ng!Passw0rd',
     ]);
 
     $response->assertSessionHasNoErrors()
@@ -25,3 +25,28 @@ test('new users can register', function () {
 
     $this->assertAuthenticated();
 });
+
+test('the registration screen lists the password requirements', function () {
+    $this->get(route('register'))
+        ->assertOk()
+        ->assertSee('At least 12 characters, with upper and lower case letters, a number and a symbol.');
+});
+
+test('weak passwords are rejected at registration', function (string $password) {
+    $response = $this->from(route('register'))->post(route('register.store'), [
+        'name' => 'John Doe',
+        'email' => 'test@example.com',
+        'password' => $password,
+        'password_confirmation' => $password,
+    ]);
+
+    $response->assertSessionHasErrors('password');
+
+    $this->assertGuest();
+    $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+})->with([
+    'too short' => 'Sh0rt!pw',
+    'no capital letter' => 'str0ng!passw0rd',
+    'no number' => 'Strong!Password',
+    'no symbol' => 'Str0ngPassw0rds',
+]);

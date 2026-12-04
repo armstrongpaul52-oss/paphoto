@@ -83,7 +83,7 @@
 
                     @if (Route::has('register'))
                         <flux:button :href="route('register')" variant="primary" size="sm" wire:navigate>
-                            {{ __('Register') }}
+                            {{ __('Sign up') }}
                         </flux:button>
                     @endif
                 </div>
@@ -169,6 +169,9 @@
 
                     <a href="{{ route('about') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('About') }}</a>
                     <a href="{{ route('contact') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Contact') }}</a>
+                    <a href="{{ route('privacy') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Privacy') }}</a>
+                    <a href="{{ route('cookies') }}" wire:navigate class="transition hover:text-zinc-900 dark:hover:text-white">{{ __('Cookies') }}</a>
+                    <button type="button" x-data x-on:click="$dispatch('open-cookie-consent')" class="cursor-pointer transition hover:text-zinc-900 dark:hover:text-white" data-test="cookie-settings-link">{{ __('Cookie settings') }}</button>
                 </nav>
 
                 <nav aria-label="{{ __('Social media') }}" class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
@@ -191,6 +194,8 @@
                 <flux:toast />
             </flux:toast.group>
         @endpersist
+
+        <x-cookie-consent />
 
         @fluxScripts
     </body>
