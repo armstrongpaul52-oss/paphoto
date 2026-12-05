@@ -33,6 +33,8 @@ end
 local function headers(settings, extra)
 	local list = {
 		{ field = 'Authorization', value = 'Bearer ' .. trim(settings.token) },
+		-- The same token again, in case a proxy or Lightroom drops the Authorization header.
+		{ field = 'X-Paphoto-Token', value = trim(settings.token) },
 		{ field = 'Accept', value = 'application/json' },
 	}
 
@@ -46,6 +48,14 @@ end
 -- The first validation message of each failed field, or the error message of the website.
 local function explain(status, data)
 	if status == 401 then
+		local reason = type(data) == 'table' and data.reason or nil
+
+		if reason == 'no_token_received' then
+			return 'The website received no token at all, so the login header was lost on the way.'
+		elseif reason == 'token_not_recognised' then
+			return 'The website received the token but does not recognise it. Create a new one under Settings > API tokens on that site.'
+		end
+
 		return 'The token was not accepted. Create a new one under Settings > API tokens.'
 	elseif status == 403 then
 		return 'The token belongs to a user who is not an admin.'
@@ -148,6 +158,9 @@ local function multipart(settings, path, fields, filePath, fileName)
 	for _, field in ipairs(fields) do
 		content[#content + 1] = { name = field[1], value = field[2] }
 	end
+
+	-- The token also travels in the form body, which the website accepts as a fallback.
+	content[#content + 1] = { name = 'access_token', value = trim(settings.token) }
 
 	content[#content + 1] = {
 		name = 'file',

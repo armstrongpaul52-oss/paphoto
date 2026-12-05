@@ -29,6 +29,29 @@ describe('access', function () {
         $this->postJson('/api/v1/photos')->assertUnauthorized();
     });
 
+    test('says when no token arrived and when the token is not recognised', function () {
+        $this->getJson('/api/v1/ping')
+            ->assertUnauthorized()
+            ->assertJsonPath('reason', 'no_token_received');
+
+        $this->withToken('1|notarealtoken')->getJson('/api/v1/ping')
+            ->assertUnauthorized()
+            ->assertJsonPath('reason', 'token_not_recognised');
+    });
+
+    test('accepts the token from the X-Paphoto-Token header when Authorization is missing', function () {
+        $token = User::factory()->admin()->create()->createToken('Lightroom')->plainTextToken;
+
+        $this->withHeader('X-Paphoto-Token', $token)->getJson('/api/v1/ping')->assertOk();
+    });
+
+    test('accepts the token from an access_token form field', function () {
+        $token = User::factory()->admin()->create()->createToken('Lightroom')->plainTextToken;
+
+        $this->postJson('/api/v1/photos', ['access_token' => $token])
+            ->assertStatus(422);
+    });
+
     test('is closed to users who are not admins', function () {
         Sanctum::actingAs(User::factory()->create());
 
