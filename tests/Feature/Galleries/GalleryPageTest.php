@@ -2,6 +2,7 @@
 
 use App\Models\Gallery;
 use App\Models\Photo;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
@@ -80,10 +81,10 @@ test('the lightbox gets the size of the large image and the details of each phot
 });
 
 test('downloads are off by default and the page carries a copyright message', function () {
-    expect(config('portfolio.downloads.enabled'))->toBeFalse();
-
     $gallery = Gallery::factory()->create();
     $photo = createPhoto([], $gallery);
+
+    expect($gallery->refresh()->allow_downloads)->toBeFalse();
 
     $response = $this->get(route('galleries.show', $gallery))
         ->assertOk()
@@ -91,25 +92,78 @@ test('downloads are off by default and the page carries a copyright message', fu
         ->assertSee('data-copyright-message="© '.now()->year.' Paul Armstrong Photography. All rights reserved.', false)
         ->assertSee('draggable="false"', false)
         ->assertSee('data-pswp-src="', false)
-        ->assertSee('downloads: false', false);
+        ->assertDontSee('data-allow-download', false);
 
     expect($response->getContent())
         ->toContain('href="#"')
         ->not->toContain('href="'.e($photo->largeUrl()).'"');
 });
 
-test('the full size image is linked and the lightbox can download it when downloads are enabled', function () {
-    config(['portfolio.downloads.enabled' => true]);
+test('the images of a gallery that allows downloads are linked and exempt from the protection', function () {
+    $gallery = Gallery::factory()->downloadable()->create();
+    $photo = createPhoto([], $gallery);
 
-    $gallery = Gallery::factory()->create();
+    $response = $this->get(route('galleries.show', $gallery))
+        ->assertOk()
+        ->assertSee('data-allow-download', false)
+        ->assertSee('href="'.e($photo->largeUrl()).'"', false);
+
+    expect($response->getContent())
+        ->not->toContain('draggable="false"')
+        ->not->toContain('href="#"');
+});
+
+test('a client gallery can allow downloads once it is unlocked', function () {
+    $gallery = Gallery::factory()->client('correct-horse')->downloadable()->create();
     $photo = createPhoto([], $gallery);
 
     $this->get(route('galleries.show', $gallery))
-        ->assertOk()
-        ->assertDontSee('data-protect-images', false)
-        ->assertDontSee('data-copyright-message', false)
-        ->assertSee('href="'.e($photo->largeUrl()).'"', false)
-        ->assertSee('downloads: true', false);
+        ->assertSee('This gallery is private')
+        ->assertDontSee('data-allow-download', false)
+        ->assertDontSee($photo->largeUrl(), false);
+
+    Livewire::test('pages::galleries.show', ['gallery' => $gallery])
+        ->set('password', 'correct-horse')
+        ->call('unlock');
+
+    $this->get(route('galleries.show', $gallery))
+        ->assertSee('data-allow-download', false)
+        ->assertSee('href="'.e($photo->largeUrl()).'"', false);
+});
+
+test('a client gallery keeps downloads off unless its setting is on', function () {
+    $gallery = Gallery::factory()->client('correct-horse')->create();
+    $photo = createPhoto([], $gallery);
+
+    Livewire::test('pages::galleries.show', ['gallery' => $gallery])
+        ->set('password', 'correct-horse')
+        ->call('unlock');
+
+    $response = $this->get(route('galleries.show', $gallery))->assertOk();
+
+    expect($response->getContent())
+        ->not->toContain('data-allow-download')
+        ->not->toContain('href="'.e($photo->largeUrl()).'"');
+});
+
+test('the favourites page applies the download setting of each image\'s own gallery', function () {
+    $open = Gallery::factory()->downloadable()->create();
+    $locked = Gallery::factory()->create();
+
+    $downloadable = createPhoto(['title' => 'Free to save'], $open);
+    $protected = createPhoto(['title' => 'Not free to save'], $locked);
+
+    $member = User::factory()->create();
+    $member->favoritePhotos()->attach([$downloadable->id, $protected->id]);
+
+    $response = $this->actingAs($member)->get(route('favorites'))->assertOk();
+
+    $html = $response->getContent();
+
+    expect($html)
+        ->toContain('href="'.e($downloadable->largeUrl()).'"')
+        ->not->toContain('href="'.e($protected->largeUrl()).'"')
+        ->and(substr_count($html, 'data-allow-download'))->toBe(1);
 });
 
 test('the grid loads more images when asked', function () {

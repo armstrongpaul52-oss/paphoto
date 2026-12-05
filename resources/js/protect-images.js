@@ -1,11 +1,15 @@
 /**
  * Discourages saving images from the public pages. A page opts in with the
  * `data-protect-images` attribute on <body>, which carries the copyright
- * message in `data-copyright-message`. This only stops the usual browser
- * routes (right-click menu, dragging, long-press); it cannot stop a
- * screenshot.
+ * message in `data-copyright-message`. Images from a gallery that allows
+ * downloads carry `data-allow-download` and are left alone. This only stops
+ * the usual browser routes (right-click menu, dragging, long-press); it
+ * cannot stop a screenshot.
  */
 const PROTECTED = 'img, picture, a[data-photo-id], .pswp__img, .pswp__zoom-wrap, .pswp__item';
+
+// Images of a gallery that allows downloads, and the lightbox while it shows one.
+const DOWNLOADABLE = '[data-allow-download]';
 
 let notice = null;
 let timer = null;
@@ -17,7 +21,11 @@ function protectedBody(event) {
         return null;
     }
 
-    return event.target instanceof Element && event.target.closest(PROTECTED) ? body : null;
+    if (! (event.target instanceof Element) || ! event.target.closest(PROTECTED)) {
+        return null;
+    }
+
+    return event.target.closest(DOWNLOADABLE) ? null : body;
 }
 
 function showNotice(message) {

@@ -232,3 +232,12 @@ select:focus[data-flux-control] {
     -webkit-touch-callout: none;
     user-select: none;
 }
+
+/* Galleries that allow downloads keep the normal browser behaviour. */
+[data-allow-download] img,
+[data-allow-download] .pswp__img,
+[data-allow-download].pswp .pswp__img {
+    -webkit-user-drag: auto;
+    -webkit-touch-callout: default;
+    user-select: auto;
+}

@@ -16,10 +16,8 @@
     </head>
     <body
         class="flex min-h-screen flex-col bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100"
-        @unless (config('portfolio.downloads.enabled'))
-            data-protect-images
-            data-copyright-message="{{ __('© :year :name. All rights reserved. Images may not be downloaded or copied without permission.', ['year' => now()->year, 'name' => config('portfolio.name')]) }}"
-        @endunless
+        data-protect-images
+        data-copyright-message="{{ __('© :year :name. All rights reserved. Images may not be downloaded or copied without permission.', ['year' => now()->year, 'name' => config('portfolio.name')]) }}"
     >
         <flux:header container class="border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
             <flux:sidebar.toggle class="mr-2 lg:hidden" icon="bars-2" inset="left" />

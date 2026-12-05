@@ -26,6 +26,7 @@ class GalleryResource extends JsonResource
             'code' => $this->code,
             'description' => $this->description,
             'protected' => $this->isProtected(),
+            'allow_downloads' => $this->allow_downloads,
             'photos_count' => (int) ($this->photos_count ?? $this->photos()->count()),
             'url' => route('galleries.show', $this->resource),
         ];

@@ -42,7 +42,7 @@ new class extends Component {
     public function photos(): Collection
     {
         return $this->listedPhotos()
-            ->with('media')
+            ->with('media', 'gallery:id,allow_downloads')
             ->withAvg('ratings', 'stars')
             ->withCount('ratings')
             ->latest('id')
@@ -292,7 +292,6 @@ new class extends Component {
             'manyRatings' => __(':count ratings'),
             'download' => __('Download image'),
         ]),
-        downloads: @js((bool) config('portfolio.downloads.enabled')),
     })"
 >
     <template x-ref="icons">
@@ -320,12 +319,14 @@ new class extends Component {
                     $isFavorite = in_array($photo->id, $this->favoriteIds, true);
                     [$largeWidth, $largeHeight] = $photo->largeDimensions();
                     $exif = $photo->exifSummary();
+                    $downloadable = (bool) $photo->gallery?->allow_downloads;
                 @endphp
 
                 <figure wire:key="photo-{{ $photo->id }}" class="mb-6 break-inside-avoid">
                     <a
-                        href="{{ config('portfolio.downloads.enabled') ? $photo->largeUrl() : '#' }}"
+                        href="{{ $downloadable ? $photo->largeUrl() : '#' }}"
                         data-pswp-src="{{ $photo->largeUrl() }}"
+                        @if ($downloadable) data-allow-download @endif
                         data-photo-id="{{ $photo->id }}"
                         data-pswp-width="{{ $largeWidth }}"
                         data-pswp-height="{{ $largeHeight }}"
@@ -344,7 +345,7 @@ new class extends Component {
                             height="{{ $largeHeight }}"
                             loading="lazy"
                             decoding="async"
-                            draggable="false"
+                            @unless ($downloadable) draggable="false" @endunless
                             class="size-full rounded-[inherit] object-cover transition duration-500 group-hover:scale-[1.02]"
                         />
 

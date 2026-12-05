@@ -32,6 +32,7 @@ class GalleryController extends Controller
             'code' => ['required', 'string', 'regex:/^[A-Z0-9]{2,6}$/', Rule::unique(Gallery::class, 'code')],
             'description' => ['nullable', 'string', 'max:500'],
             'password' => ['nullable', 'string', 'min:6', 'max:100'],
+            'allow_downloads' => ['sometimes', 'boolean'],
         ], [
             'code.regex' => __('Use two to six capital letters or digits, for example PEO.'),
         ]);
@@ -42,6 +43,7 @@ class GalleryController extends Controller
             'code' => $validated['code'],
             'description' => filled($validated['description'] ?? null) ? $validated['description'] : null,
             'password' => filled($validated['password'] ?? null) ? $validated['password'] : null,
+            'allow_downloads' => (bool) ($validated['allow_downloads'] ?? false),
             'sort_order' => ((int) Gallery::query()->max('sort_order')) + 1,
         ]);
 
@@ -63,6 +65,7 @@ class GalleryController extends Controller
                 Rule::prohibitedIf(fn (): bool => $request->boolean('remove_password')),
             ],
             'remove_password' => ['sometimes', 'boolean'],
+            'allow_downloads' => ['sometimes', 'boolean'],
         ]);
 
         $gallery->fill(array_filter([
@@ -71,6 +74,10 @@ class GalleryController extends Controller
 
         if (array_key_exists('description', $validated)) {
             $gallery->description = filled($validated['description']) ? $validated['description'] : null;
+        }
+
+        if (array_key_exists('allow_downloads', $validated)) {
+            $gallery->allow_downloads = (bool) $validated['allow_downloads'];
         }
 
         if (($validated['remove_password'] ?? false) === true) {

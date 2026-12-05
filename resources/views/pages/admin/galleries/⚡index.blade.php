@@ -29,6 +29,8 @@ class extends Component {
 
     public bool $removePassword = false;
 
+    public bool $allowDownloads = false;
+
     #[Locked]
     public bool $hasPassword = false;
 
@@ -63,6 +65,7 @@ class extends Component {
         $this->code = $gallery->code;
         $this->description = (string)$gallery->description;
         $this->hasPassword = $gallery->isProtected();
+        $this->allowDownloads = $gallery->allow_downloads;
 
         Flux::modal('gallery-form')->show();
     }
@@ -97,6 +100,7 @@ class extends Component {
                 'code' => $validated['code'],
                 'description' => filled($validated['description']) ? $validated['description'] : null,
                 'password' => filled($validated['password']) ? $validated['password'] : null,
+                'allow_downloads' => $this->allowDownloads,
                 'sort_order' => ((int)Gallery::query()->max('sort_order')) + 1,
             ]);
 
@@ -110,6 +114,7 @@ class extends Component {
             $gallery->fill([
                 'name' => $validated['name'],
                 'description' => filled($validated['description']) ? $validated['description'] : null,
+                'allow_downloads' => $this->allowDownloads,
             ]);
 
             if ($this->removePassword) {
@@ -163,7 +168,7 @@ class extends Component {
 
     private function resetForm(): void
     {
-        $this->reset('editingId', 'name', 'code', 'description', 'password', 'removePassword', 'hasPassword');
+        $this->reset('editingId', 'name', 'code', 'description', 'password', 'removePassword', 'hasPassword', 'allowDownloads');
 
         $this->resetValidation();
     }
@@ -216,6 +221,10 @@ class extends Component {
                                             icon="lock-closed">{{ __('Client gallery') }}</flux:badge>
                             @else
                                 <flux:badge size="sm" color="green" icon="globe-alt">{{ __('Public') }}</flux:badge>
+                            @endif
+
+                            @if ($gallery->allow_downloads)
+                                <flux:badge size="sm" color="sky" icon="arrow-down-tray" data-test="downloads-badge">{{ __('Downloads') }}</flux:badge>
                             @endif
                         </flux:table.cell>
 
@@ -286,6 +295,12 @@ class extends Component {
                 <flux:checkbox wire:model="removePassword"
                                :label="__('Remove the password and make this gallery public')"/>
             @endif
+
+            <flux:switch
+                wire:model="allowDownloads"
+                :label="__('Allow downloads')"
+                :description="__('Visitors can download the images of this gallery. When off, right-click and drag are blocked and a copyright message is shown.')"
+            />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

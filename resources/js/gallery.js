@@ -32,10 +32,7 @@ document.addEventListener('alpine:init', () => {
 
             this.lightbox.on('uiRegister', () => {
                 this.registerPhotoBar();
-
-                if (config.downloads) {
-                    this.registerDownloadButton();
-                }
+                this.registerDownloadButton();
             });
             this.lightbox.on('change', () => this.trackView());
 
@@ -117,8 +114,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         /**
-         * A download link in the top bar. It is only added when the site has
-         * downloads switched on.
+         * A download link in the top bar. It only shows for an image whose
+         * gallery allows downloads; the lightbox is also marked while such an
+         * image is open so the copyright protection leaves it alone.
          */
         registerDownloadButton() {
             this.lightbox.pswp.ui.registerElement({
@@ -139,7 +137,14 @@ document.addEventListener('alpine:init', () => {
                     element.setAttribute('rel', 'noopener');
 
                     pswp.on('change', () => {
-                        element.href = pswp.currSlide.data.src;
+                        const allowed = pswp.currSlide?.data?.element?.hasAttribute('data-allow-download') ?? false;
+
+                        element.style.display = allowed ? '' : 'none';
+                        pswp.element.toggleAttribute('data-allow-download', allowed);
+
+                        if (allowed) {
+                            element.href = pswp.currSlide.data.src;
+                        }
                     });
                 },
             });

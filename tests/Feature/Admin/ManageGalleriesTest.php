@@ -153,6 +153,52 @@ test('the password can be removed to make a client gallery public', function () 
     expect($gallery->refresh()->isProtected())->toBeFalse();
 });
 
+test('downloads are off for a new gallery and can be switched on when creating it', function () {
+    Livewire::test('pages::admin.galleries.index')
+        ->set('name', 'Street Life')
+        ->set('code', 'STR')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Gallery::query()->where('code', 'STR')->sole()->allow_downloads)->toBeFalse();
+
+    Livewire::test('pages::admin.galleries.index')
+        ->set('name', 'Smith Wedding')
+        ->set('code', 'SMW')
+        ->set('password', 'bride-and-groom')
+        ->set('allowDownloads', true)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $client = Gallery::query()->where('code', 'SMW')->sole();
+
+    expect($client->isProtected())->toBeTrue()
+        ->and($client->allow_downloads)->toBeTrue();
+});
+
+test('downloads can be switched on and off for an existing gallery', function () {
+    $gallery = Gallery::factory()->client()->create();
+
+    Livewire::test('pages::admin.galleries.index')
+        ->call('edit', $gallery->id)
+        ->assertSet('allowDownloads', false)
+        ->set('allowDownloads', true)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('Downloads');
+
+    expect($gallery->refresh()->allow_downloads)->toBeTrue()
+        ->and($gallery->isProtected())->toBeTrue();
+
+    Livewire::test('pages::admin.galleries.index')
+        ->call('edit', $gallery->id)
+        ->assertSet('allowDownloads', true)
+        ->set('allowDownloads', false)
+        ->call('save');
+
+    expect($gallery->refresh()->allow_downloads)->toBeFalse();
+});
+
 test('an empty gallery can be deleted', function () {
     $gallery = Gallery::factory()->create();
 

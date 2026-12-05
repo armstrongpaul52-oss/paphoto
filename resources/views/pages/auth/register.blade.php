@@ -5,7 +5,7 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
+        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6" x-data="{ showPasswords: false }">
             @csrf
             <!-- Name -->
             <flux:input
@@ -40,7 +40,7 @@
                 :placeholder="__('Password')"
                 :description="__('At least 12 characters, with upper and lower case letters, a number and a symbol.')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
+                x-bind:type="showPasswords ? 'text' : 'password'"
             />
 
             <!-- Confirm Password -->
@@ -52,8 +52,22 @@
                 autocomplete="new-password"
                 :placeholder="__('Confirm password')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
+                x-bind:type="showPasswords ? 'text' : 'password'"
             />
+
+            <!-- Show or hide both passwords. Kept outside the fields so browser password managers cannot cover it. -->
+            <div class="-mt-3 flex justify-end">
+                <button
+                    type="button"
+                    class="cursor-pointer text-sm text-zinc-600 underline underline-offset-2 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                    x-on:click="showPasswords = ! showPasswords"
+                    x-bind:aria-pressed="showPasswords.toString()"
+                    data-test="toggle-passwords"
+                >
+                    <span x-show="! showPasswords">{{ __('Show passwords') }}</span>
+                    <span x-show="showPasswords" x-cloak>{{ __('Hide passwords') }}</span>
+                </button>
+            </div>
 
             <!-- Emails about new images -->
             <flux:checkbox

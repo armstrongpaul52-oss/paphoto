@@ -179,6 +179,36 @@ describe('creating and editing galleries', function () {
             ->and($this->wildlife->description)->toBeNull();
     });
 
+    test('creates a gallery with downloads allowed and switches them on and off', function () {
+        asAdminWithToken();
+
+        $this->postJson('/api/v1/galleries', ['name' => 'Street', 'code' => 'STR'])
+            ->assertCreated()
+            ->assertJsonPath('data.allow_downloads', false);
+
+        $this->postJson('/api/v1/galleries', ['name' => 'Client', 'code' => 'CLI', 'password' => 'secret-pass', 'allow_downloads' => true])
+            ->assertCreated()
+            ->assertJsonPath('data.allow_downloads', true)
+            ->assertJsonPath('data.protected', true);
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['allow_downloads' => true])
+            ->assertOk()
+            ->assertJsonPath('data.allow_downloads', true);
+
+        expect($this->wildlife->refresh()->allow_downloads)->toBeTrue();
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['name' => 'Wild'])->assertOk();
+
+        expect($this->wildlife->refresh()->allow_downloads)->toBeTrue();
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['allow_downloads' => false])
+            ->assertOk()
+            ->assertJsonPath('data.allow_downloads', false);
+
+        $this->patchJson("/api/v1/galleries/{$this->wildlife->id}", ['allow_downloads' => 'maybe'])
+            ->assertJsonValidationErrors('allow_downloads');
+    });
+
     test('gallery changes need an admin token', function () {
         $this->postJson('/api/v1/galleries', ['name' => 'X', 'code' => 'XX'])->assertUnauthorized();
 

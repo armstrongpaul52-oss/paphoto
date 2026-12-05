@@ -23,6 +23,7 @@ use Illuminate\Validation\ValidationException;
  * @property string $code
  * @property string|null $description
  * @property string|null $password
+ * @property bool $allow_downloads
  * @property int $sku_sequence
  * @property int $sort_order
  * @property Carbon|null $created_at
@@ -30,7 +31,7 @@ use Illuminate\Validation\ValidationException;
  * @property-read int|null $photos_count
  * @property-read Photo|null $coverPhoto
  */
-#[Fillable(['name', 'slug', 'code', 'description', 'password', 'sort_order'])]
+#[Fillable(['name', 'slug', 'code', 'description', 'password', 'allow_downloads', 'sort_order'])]
 #[Hidden(['password'])]
 class Gallery extends Model
 {
@@ -51,6 +52,7 @@ class Gallery extends Model
     {
         return [
             'password' => 'hashed',
+            'allow_downloads' => 'boolean',
             'sku_sequence' => 'integer',
             'sort_order' => 'integer',
         ];

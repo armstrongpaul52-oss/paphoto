@@ -26,8 +26,19 @@ class GalleryFactory extends Factory
             'code' => Str::upper(fake()->unique()->lexify('???')),
             'description' => fake()->sentence(),
             'password' => null,
+            'allow_downloads' => false,
             'sort_order' => 0,
         ];
+    }
+
+    /**
+     * Indicate that visitors may download the images of the gallery.
+     */
+    public function downloadable(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'allow_downloads' => true,
+        ]);
     }
 
     /**
