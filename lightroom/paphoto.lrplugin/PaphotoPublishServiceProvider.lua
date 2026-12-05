@@ -8,6 +8,7 @@
 --    the website back into Lightroom.
 
 local LrDialogs = import 'LrDialogs'
+local LrErrors = import 'LrErrors'
 local LrFileUtils = import 'LrFileUtils'
 local LrHttp = import 'LrHttp'
 local LrPathUtils = import 'LrPathUtils'
@@ -549,26 +550,42 @@ end
 
 -- Photos that were removed from a published collection are deleted from the website.
 function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPhotoIds, deletedCallback)
-	local known = Sync.load()
 	local changes = {}
 	local failures = {}
+	local known = {}
 
-	for _, photoId in ipairs(arrayOfPhotoIds) do
-		local response = API.deletePhoto(publishSettings, photoId)
+	local loaded, loadedKnown = pcall(Sync.load)
 
+	if loaded and type(loadedKnown) == 'table' then
+		known = loadedKnown
+	end
+
+	for _, photoId in ipairs(arrayOfPhotoIds or {}) do
+		-- Any error (an unreadable answer, a dropped connection) must not stop the other photos.
+		local called, response = pcall(API.deletePhoto, publishSettings, photoId)
+
+		if not called then
+			failures[#failures + 1] = tostring(response)
 		-- A photo that is already gone from the website counts as deleted.
-		if response.ok or response.status == 404 then
+		elseif response.ok or response.status == 404 then
 			changes[Sync.key(publishSettings.siteUrl, photoId)] = false
 			deletedCallback(photoId)
 		else
-			failures[#failures + 1] = response.message
+			failures[#failures + 1] = response.message or 'Unknown error.'
 		end
 	end
 
-	Sync.save(known, changes)
+	pcall(Sync.save, known, changes)
 
 	if #failures > 0 then
-		report('paphoto', string.format('%d photos could not be deleted from the website: %s', #failures, failures[1]), 'warning')
+		-- Photos that were not confirmed stay in the collection. Throwing shows this readable
+		-- message instead of Lightroom's "did not call deletedCallback" internal error.
+		LrErrors.throwUserError(string.format(
+			'%d of %d photos could not be deleted from the paphoto website, so they were kept in the collection: %s',
+			#failures,
+			#arrayOfPhotoIds,
+			failures[1]
+		))
 	end
 end
 
