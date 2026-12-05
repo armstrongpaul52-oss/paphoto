@@ -554,7 +554,9 @@ function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPh
 	local failures = {}
 	local known = {}
 
-	local loaded, loadedKnown = pcall(Sync.load)
+	-- LrTasks.pcall, not pcall: plain pcall cannot be yielded across, and LrHttp yields,
+	-- which fails with "Yielding is not allowed within a C or metamethod call".
+	local loaded, loadedKnown = LrTasks.pcall(Sync.load)
 
 	if loaded and type(loadedKnown) == 'table' then
 		known = loadedKnown
@@ -562,7 +564,7 @@ function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPh
 
 	for _, photoId in ipairs(arrayOfPhotoIds or {}) do
 		-- Any error (an unreadable answer, a dropped connection) must not stop the other photos.
-		local called, response = pcall(API.deletePhoto, publishSettings, photoId)
+		local called, response = LrTasks.pcall(API.deletePhoto, publishSettings, photoId)
 
 		if not called then
 			failures[#failures + 1] = tostring(response)
@@ -575,7 +577,7 @@ function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPh
 		end
 	end
 
-	pcall(Sync.save, known, changes)
+	LrTasks.pcall(Sync.save, known, changes)
 
 	if #failures > 0 then
 		-- Photos that were not confirmed stay in the collection. Throwing shows this readable
