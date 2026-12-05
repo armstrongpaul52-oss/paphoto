@@ -78,7 +78,24 @@ local function explain(status, data)
 	return string.format('The website answered with status %s.', tostring(status))
 end
 
-local function result(body, responseHeaders)
+-- Describes what was sent, without revealing the token: the address and the token's shape.
+local function describeRequest(settings)
+	local token = trim(settings.token)
+	local prefix = token:match('^(%d+)|')
+	local shape
+
+	if token == '' then
+		shape = 'no token at all'
+	elseif not prefix then
+		shape = string.format('a token of %d characters without the "number|" start (it looks incomplete)', #token)
+	else
+		shape = string.format('a token of %d characters starting "%s|"', #token, prefix)
+	end
+
+	return string.format('Sent to %s with %s.', baseUrl(settings), shape)
+end
+
+local function result(settings, body, responseHeaders)
 	local status = responseHeaders and tonumber(responseHeaders.status)
 
 	if not status or status == 0 then
@@ -100,11 +117,17 @@ local function result(body, responseHeaders)
 		return { ok = true, status = status, data = data }
 	end
 
-	return { ok = false, status = status, data = data, message = explain(status, data) }
+	local message = explain(status, data)
+
+	if status == 401 then
+		message = message .. ' ' .. describeRequest(settings)
+	end
+
+	return { ok = false, status = status, data = data, message = message }
 end
 
 local function get(settings, path)
-	return result(LrHttp.get(baseUrl(settings) .. path, headers(settings), 60))
+	return result(settings, LrHttp.get(baseUrl(settings) .. path, headers(settings), 60))
 end
 
 -- Lightroom's HTTP calls are only sure to support GET and POST, so updates and
@@ -116,7 +139,7 @@ local function send(settings, method, path, body)
 		extra[#extra + 1] = { field = 'Content-Type', value = 'application/json' }
 	end
 
-	return result(LrHttp.post(baseUrl(settings) .. path, body ~= nil and JSON.encode(body) or '', headers(settings, extra), 'POST', 60))
+	return result(settings, LrHttp.post(baseUrl(settings) .. path, body ~= nil and JSON.encode(body) or '', headers(settings, extra), 'POST', 60))
 end
 
 local function multipart(settings, path, fields, filePath, fileName)
@@ -133,7 +156,7 @@ local function multipart(settings, path, fields, filePath, fileName)
 		contentType = 'image/jpeg',
 	}
 
-	return result(LrHttp.postMultipart(baseUrl(settings) .. path, content, headers(settings), 900))
+	return result(settings, LrHttp.postMultipart(baseUrl(settings) .. path, content, headers(settings), 900))
 end
 
 function API.ping(settings)
