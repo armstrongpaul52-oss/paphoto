@@ -30,7 +30,13 @@ document.addEventListener('alpine:init', () => {
                 paddingFn: () => ({ top: 48, bottom: 112, left: 8, right: 8 }),
             });
 
-            this.lightbox.on('uiRegister', () => this.registerPhotoBar());
+            this.lightbox.on('uiRegister', () => {
+                this.registerPhotoBar();
+
+                if (config.downloads) {
+                    this.registerDownloadButton();
+                }
+            });
             this.lightbox.on('change', () => this.trackView());
 
             this.lightbox.init();
@@ -105,6 +111,35 @@ document.addEventListener('alpine:init', () => {
                         if (anchor) {
                             actions.paint(readState(anchor));
                         }
+                    });
+                },
+            });
+        },
+
+        /**
+         * A download link in the top bar. It is only added when the site has
+         * downloads switched on.
+         */
+        registerDownloadButton() {
+            this.lightbox.pswp.ui.registerElement({
+                name: 'download-button',
+                order: 8,
+                isButton: true,
+                tagName: 'a',
+                title: config.labels.download,
+                ariaLabel: config.labels.download,
+                html: {
+                    isCustomSVG: true,
+                    inner: '<path d="M20.5 14.3 17.1 18V10h-2.2v7.9l-3.4-3.6L10 16l6 6.1 6-6.1ZM23 23H9v2h14Z" id="pswp__icn-download"/>',
+                    outlineID: 'pswp__icn-download',
+                },
+                onInit: (element, pswp) => {
+                    element.setAttribute('download', '');
+                    element.setAttribute('target', '_blank');
+                    element.setAttribute('rel', 'noopener');
+
+                    pswp.on('change', () => {
+                        element.href = pswp.currSlide.data.src;
                     });
                 },
             });

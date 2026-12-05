@@ -221,3 +221,14 @@ select:focus[data-flux-control] {
     outline: 2px dashed var(--color-zinc-400);
     outline-offset: -2px;
 }
+
+/*
+ * When downloads are off, images cannot be dragged out of the page and
+ * touch devices do not offer "Save image" on a long press.
+ */
+[data-protect-images] img,
+[data-protect-images] .pswp__img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+}

@@ -79,6 +79,39 @@ test('the lightbox gets the size of the large image and the details of each phot
         ->assertSee('data-pswp-caption', false);
 });
 
+test('downloads are off by default and the page carries a copyright message', function () {
+    expect(config('portfolio.downloads.enabled'))->toBeFalse();
+
+    $gallery = Gallery::factory()->create();
+    $photo = createPhoto([], $gallery);
+
+    $response = $this->get(route('galleries.show', $gallery))
+        ->assertOk()
+        ->assertSee('data-protect-images', false)
+        ->assertSee('data-copyright-message="© '.now()->year.' Paul Armstrong Photography. All rights reserved.', false)
+        ->assertSee('draggable="false"', false)
+        ->assertSee('data-pswp-src="', false)
+        ->assertSee('downloads: false', false);
+
+    expect($response->getContent())
+        ->toContain('href="#"')
+        ->not->toContain('href="'.e($photo->largeUrl()).'"');
+});
+
+test('the full size image is linked and the lightbox can download it when downloads are enabled', function () {
+    config(['portfolio.downloads.enabled' => true]);
+
+    $gallery = Gallery::factory()->create();
+    $photo = createPhoto([], $gallery);
+
+    $this->get(route('galleries.show', $gallery))
+        ->assertOk()
+        ->assertDontSee('data-protect-images', false)
+        ->assertDontSee('data-copyright-message', false)
+        ->assertSee('href="'.e($photo->largeUrl()).'"', false)
+        ->assertSee('downloads: true', false);
+});
+
 test('the grid loads more images when asked', function () {
     $gallery = Gallery::factory()->create();
 

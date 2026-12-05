@@ -290,7 +290,9 @@ new class extends Component {
             'noRatings' => __('No ratings yet'),
             'oneRating' => __('1 rating'),
             'manyRatings' => __(':count ratings'),
+            'download' => __('Download image'),
         ]),
+        downloads: @js((bool) config('portfolio.downloads.enabled')),
     })"
 >
     <template x-ref="icons">
@@ -322,7 +324,8 @@ new class extends Component {
 
                 <figure wire:key="photo-{{ $photo->id }}" class="mb-6 break-inside-avoid">
                     <a
-                        href="{{ $photo->largeUrl() }}"
+                        href="{{ config('portfolio.downloads.enabled') ? $photo->largeUrl() : '#' }}"
+                        data-pswp-src="{{ $photo->largeUrl() }}"
                         data-photo-id="{{ $photo->id }}"
                         data-pswp-width="{{ $largeWidth }}"
                         data-pswp-height="{{ $largeHeight }}"
@@ -341,6 +344,7 @@ new class extends Component {
                             height="{{ $largeHeight }}"
                             loading="lazy"
                             decoding="async"
+                            draggable="false"
                             class="size-full rounded-[inherit] object-cover transition duration-500 group-hover:scale-[1.02]"
                         />
 

@@ -63,6 +63,23 @@ return [
         'url_lifetime' => (int) env('MEDIA_URL_LIFETIME', 120),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Image downloads
+    |--------------------------------------------------------------------------
+    |
+    | By default visitors cannot save images from the public pages: right-click
+    | and drag are blocked and a copyright message is shown instead. Set
+    | ALLOW_DOWNLOADS=true to switch that off and add a Download button to the
+    | lightbox. This is a deterrent only; anything shown in a browser can still
+    | be captured, for example with a screenshot.
+    |
+    */
+
+    'downloads' => [
+        'enabled' => (bool) env('ALLOW_DOWNLOADS', false),
+    ],
+
     'uploads' => [
         'max_size_kb' => 51200,
         'extensions' => ['jpg', 'jpeg', 'png', 'webp'],
