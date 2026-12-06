@@ -35,7 +35,7 @@ new #[Layout('layouts::public')] class extends Component {
             class="absolute inset-0 -z-20 size-full object-cover"
         />
 
-        <div class="absolute inset-0 -z-10 bg-linear-to-b from-black/50 via-black/30 to-black/70"></div>
+        <div class="absolute inset-0 -z-10 bg-linear-to-b from-black/60 via-black/45 to-black/75"></div>
 
         <div class="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-6 py-24 text-center sm:py-32 lg:px-8">
             <h1 class="text-4xl font-semibold tracking-tight text-balance drop-shadow-lg sm:text-6xl">
