@@ -27,6 +27,7 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
             'Wildlife' => [
                 'Canon R3 mirrorless body',
                 'Canon EF 500mm f/4 L II lens',
+                'Canon EF 2x Tele Extender',
                 'Canon EF 100mm f/2.8 L macro lens',
             ],
             'People & portraits' => [
@@ -101,15 +102,18 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
 
         <div class="mt-6 grid gap-8 sm:grid-cols-3">
             @foreach ($this->equipment as $category => $items)
-                <div wire:key="equipment-{{ str($category)->slug() }}">
-                    <flux:heading>{{ __($category) }}</flux:heading>
+                <flux:card class="bg-slate 200 dark:bg-slate-850">
+                    <div wire:key="equipment-{{ str($category)->slug() }}">
+                        <flux:heading>{{ __($category) }}</flux:heading>
 
-                    <ul class="mt-3 space-y-2 text-zinc-700 dark:text-zinc-300">
-                        @foreach ($items as $item)
-                            <li>{{ $item }}</li>
-                        @endforeach
-                    </ul>
-                </div>
+                        <ul class="mt-3 space-y-2 text-zinc-700 dark:text-zinc-300">
+                            @foreach ($items as $item)
+                                <li>{{ $item }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </flux:card>
+
             @endforeach
         </div>
     </section>
