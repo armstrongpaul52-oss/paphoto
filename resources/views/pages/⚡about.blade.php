@@ -100,20 +100,17 @@ new #[Layout('layouts::public'), Title('About')] class extends Component {
     <section aria-labelledby="equipment-heading">
         <flux:heading id="equipment-heading" size="lg">{{ __('Equipment') }}</flux:heading>
 
-        <div class="mt-6 grid gap-8 sm:grid-cols-3">
+        <div class="mt-6 grid gap-6 md:grid-cols-3">
             @foreach ($this->equipment as $category => $items)
-                <flux:card class="bg-slate 200 dark:bg-slate-850">
-                    <div wire:key="equipment-{{ str($category)->slug() }}">
-                        <flux:heading>{{ __($category) }}</flux:heading>
+                <flux:card variant="muted" wire:key="equipment-{{ str($category)->slug() }}" class="h-full">
+                    <flux:heading>{{ __($category) }}</flux:heading>
 
-                        <ul class="mt-3 space-y-2 text-zinc-700 dark:text-zinc-300">
-                            @foreach ($items as $item)
-                                <li>{{ $item }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
+                    <ul class="mt-3 space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
+                        @foreach ($items as $item)
+                            <li>{{ $item }}</li>
+                        @endforeach
+                    </ul>
                 </flux:card>
-
             @endforeach
         </div>
     </section>
