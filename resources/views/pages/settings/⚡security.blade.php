@@ -174,7 +174,6 @@ new #[Title('Security settings')] class extends Component {
     <x-pages::settings.layout :heading="__('Update password')" :subheading="__('Ensure your account is using a long, random password to stay secure')">
         <form method="POST" wire:submit="updatePassword" class="mt-6 space-y-6" x-data="{ showPasswords: false }">
             <input type="text" name="email" value="{{ auth()->user()->email }}" autocomplete="username" class="sr-only" tabindex="-1" readonly aria-hidden="true" />
-
             <flux:input
                 name="current_password"
                 wire:model="current_password"
@@ -184,23 +183,7 @@ new #[Title('Security settings')] class extends Component {
                 viewable
                 autocomplete="current-password"
                 x-bind:type="showPasswords ? 'text' : 'password'"
-            >
-                <x-slot name="iconTrailing">
-                    <flux:button size="sm" variant="subtle" icon="eye" class="-mr-1" />
-                </x-slot>
-            </flux:input>
-
-            {{--<flux:input
-                name="current_password"
-                wire:model="current_password"
-                :label="__('Current password')"
-                type="password"
-                required
-                viewable
-                autocomplete="current-password"
-                x-bind:type="showPasswords ? 'text' : 'password'"
-            />--}}
-
+            />
             <flux:input
                 name="password"
                 wire:model="password"
@@ -212,25 +195,7 @@ new #[Title('Security settings')] class extends Component {
                 viewable
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 x-bind:type="showPasswords ? 'text' : 'password'"
-            >
-                <x-slot name="iconTrailing">
-                    <flux:button size="sm" variant="subtle" icon="eye" class="-mr-1" />
-                </x-slot>
-            </flux:input>
-
-            {{--<flux:input
-                name="password"
-                wire:model="password"
-                :label="__('New password')"
-                :description="__('At least 12 characters, with upper and lower case letters, a number and a symbol.')"
-                type="password"
-                required
-                autocomplete="new-password"
-                viewable
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                x-bind:type="showPasswords ? 'text' : 'password'"
-            />--}}
-
+            />
             <flux:input
                 name="password_confirmation"
                 wire:model="password_confirmation"
@@ -241,25 +206,9 @@ new #[Title('Security settings')] class extends Component {
                 viewable
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 x-bind:type="showPasswords ? 'text' : 'password'"
-            >
-                <x-slot name="iconTrailing">
-                    <flux:button size="sm" variant="subtle" icon="eye" class="-mr-1" />
-                </x-slot>
-            </flux:input>
+            />
 
-            {{--<flux:input
-                name="password_confirmation"
-                wire:model="password_confirmation"
-                :label="__('Confirm password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                viewable
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                x-bind:type="showPasswords ? 'text' : 'password'"
-            />--}}
-
-            {{--<div class="-mt-3 flex justify-end">
+            <div class="-mt-3 flex justify-end">
                 <button
                     type="button"
                     class="cursor-pointer text-sm text-zinc-600 underline underline-offset-2 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
@@ -270,7 +219,7 @@ new #[Title('Security settings')] class extends Component {
                     <span x-show="! showPasswords">{{ __('Show passwords') }}</span>
                     <span x-show="showPasswords" x-cloak>{{ __('Hide passwords') }}</span>
                 </button>
-            </div>--}}
+            </div>
 
             <div class="flex items-center gap-4">
                 <flux:button variant="primary" type="submit" data-test="update-password-button">
