@@ -45,7 +45,10 @@ test('password change form identifies the account and password fields to passwor
         ->assertSee('name="current_password"', false)
         ->assertSee('name="password"', false)
         ->assertSee('name="password_confirmation"', false)
-        ->assertSee('data-test="toggle-passwords"', false);
+        ->assertDontSee('x-bind:type', false);
+
+    expect(substr_count($response->getContent(), 'aria-label="Toggle password visibility"'))->toBe(3);
+    expect(substr_count($response->getContent(), 'type="password"'))->toBe(3);
 });
 
 test('security settings page requires password confirmation when enabled', function () {
