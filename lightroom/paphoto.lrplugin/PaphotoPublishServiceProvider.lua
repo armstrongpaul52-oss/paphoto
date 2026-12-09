@@ -27,6 +27,9 @@ local provider = {}
 -- Makes this a publish service: photos are published, not exported once.
 provider.supportsIncrementalPublish = 'only'
 
+-- The camera shown beside the service name under "Publish Services".
+provider.small_icon = 'small_icon.png'
+
 provider.canExportVideo = false
 provider.allowFileFormats = { 'JPEG' }
 provider.allowColorSpaces = { 'sRGB' }

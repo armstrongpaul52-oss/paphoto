@@ -39,3 +39,6 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# macOS custom folder icon (the plugin folder camera icon)
+Icon?

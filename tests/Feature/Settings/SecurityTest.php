@@ -32,6 +32,22 @@ test('security settings page can be rendered', function () {
     $response->assertSee('Enable 2FA');
 });
 
+test('password change form identifies the account and password fields to password managers', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'));
+
+    $response->assertOk()
+        ->assertSee('autocomplete="username"', false)
+        ->assertSee('value="'.$user->email.'"', false)
+        ->assertSee('name="current_password"', false)
+        ->assertSee('name="password"', false)
+        ->assertSee('name="password_confirmation"', false)
+        ->assertSee('data-test="toggle-passwords"', false);
+});
+
 test('security settings page requires password confirmation when enabled', function () {
     $user = User::factory()->create();
 
