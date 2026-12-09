@@ -193,8 +193,8 @@ new #[Title('Security settings')] class extends Component {
                 required
                 autocomplete="new-password"
                 viewable
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                x-bind:type="showPasswords ? 'text' : 'password'"
+                {{--passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+                x-bind:type="showPasswords ? 'text' : 'password'"--}}
             />
             <flux:input
                 name="password_confirmation"
@@ -204,8 +204,8 @@ new #[Title('Security settings')] class extends Component {
                 required
                 autocomplete="new-password"
                 viewable
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                x-bind:type="showPasswords ? 'text' : 'password'"
+                {{--passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+                x-bind:type="showPasswords ? 'text' : 'password'"--}}
             />
 
             <div class="-mt-3 flex justify-end">
