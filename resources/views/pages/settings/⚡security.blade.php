@@ -200,7 +200,6 @@ new #[Title('Security settings')] class extends Component {
                 :label="__('Confirm password')"
                 type="password"
                 required
-                viewable
                 autocomplete="new-password"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
             />
