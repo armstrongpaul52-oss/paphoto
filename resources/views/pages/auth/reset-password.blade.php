@@ -23,6 +23,7 @@
             <!-- Password -->
             <flux:input
                 name="password"
+                value="password"
                 :description="__('At least 12 characters, with upper and lower case letters, a number and a symbol.')"
                 :label="__('Password')"
                 type="password"
@@ -36,6 +37,7 @@
             <!-- Confirm Password -->
             <flux:input
                 name="password_confirmation"
+                value="password"
                 :label="__('Confirm password')"
                 type="password"
                 required
@@ -45,11 +47,11 @@
                 viewable
             />
 
-            <div class="flex items-center justify-end">
+           {{-- <div class="flex items-center justify-end">
                 <flux:button type="submit" variant="primary" class="w-full" data-test="reset-password-button">
                     {{ __('Reset password') }}
                 </flux:button>
-            </div>
+            </div>--}}
         </form>
     </div>
 </x-layouts::auth>
