@@ -78,6 +78,20 @@
                 :description="__('Optional. You can unsubscribe at any time.')"
             />
 
+            <div class="flex flex-col gap-2">
+                @if (filled(config('services.turnstile.site_key')))
+                    <div class="min-h-[65px]" data-turnstile-sitekey="{{ config('services.turnstile.site_key') }}"></div>
+                @else
+                    <p class="text-sm text-red-600 dark:text-red-400" role="alert">
+                        {{ __('Registration is temporarily unavailable because bot protection is not configured.') }}
+                    </p>
+                @endif
+
+                @error('cf-turnstile-response')
+                    <p class="text-sm text-red-600 dark:text-red-400" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
             <flux:text class="text-xs">
                 {{ __('By creating an account you agree to how we use your data, as described in the') }}
                 <flux:link :href="route('privacy')" wire:navigate>{{ __('privacy policy') }}</flux:link>
