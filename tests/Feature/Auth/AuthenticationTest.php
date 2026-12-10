@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function () {
@@ -33,6 +34,36 @@ test('users can not authenticate with invalid password', function () {
     ]);
 
     $response->assertSessionHasErrorsIn('email');
+
+    $this->assertGuest();
+});
+
+test('blocked users cannot authenticate using the login screen', function () {
+    $user = User::factory()->blocked()->create();
+
+    $response = $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $response->assertSessionHasErrorsIn('email');
+
+    $this->assertGuest();
+});
+
+test('blocked users are signed out of existing web sessions', function () {
+    $user = User::factory()->create();
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard', absolute: false));
+
+    $user->forceFill(['is_blocked' => true])->save();
+    Auth::forgetGuards();
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('login'));
 
     $this->assertGuest();
 });

@@ -28,6 +28,7 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])
         Route::livewire('photos/upload', 'pages::admin.photos.upload')->name('photos.upload');
         Route::livewire('photos/{photo}/edit', 'pages::admin.photos.edit')->name('photos.edit');
         Route::livewire('galleries', 'pages::admin.galleries.index')->name('galleries.index');
+        Route::livewire('users', 'pages::admin.users.index')->name('users.index');
         Route::livewire('notifications', 'pages::admin.notifications')->name('notifications.index');
     });
 

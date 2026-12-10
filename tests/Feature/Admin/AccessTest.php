@@ -8,6 +8,7 @@ $adminRoutes = [
     'images' => 'admin.photos.index',
     'upload' => 'admin.photos.upload',
     'galleries' => 'admin.galleries.index',
+    'users' => 'admin.users.index',
     'notifications' => 'admin.notifications.index',
 ];
 
@@ -26,6 +27,12 @@ test('administrators can open every admin screen', function (string $route) {
         ->get(route($route))
         ->assertOk();
 })->with($adminRoutes);
+
+test('blocked administrators are logged out before opening an admin screen', function () {
+    $this->actingAs(User::factory()->admin()->blocked()->create())
+        ->get(route('admin.users.index'))
+        ->assertRedirect(route('login'));
+});
 
 test('the edit screen of an image is limited to administrators', function () {
     $photo = createPhoto();
@@ -49,5 +56,6 @@ test('administrators are taken from the account page to the admin overview', fun
 });
 
 test('the administrator is only a flag on the account and is never set from a form', function () {
-    expect((new User)->getFillable())->not->toContain('is_admin');
+    expect((new User)->getFillable())->not->toContain('is_admin')
+        ->not->toContain('is_blocked');
 });

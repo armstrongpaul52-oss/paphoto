@@ -59,6 +59,13 @@ describe('access', function () {
         $this->getJson('/api/v1/photos')->assertForbidden();
     });
 
+    test('is closed to blocked admins even when their token is valid', function () {
+        $user = User::factory()->admin()->blocked()->create();
+        $token = $user->createToken('Lightroom')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/v1/ping')->assertForbidden();
+    });
+
     test('accepts a real bearer token of an admin', function () {
         $token = User::factory()->admin()->create()->createToken('Lightroom')->plainTextToken;
 

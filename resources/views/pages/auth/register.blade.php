@@ -55,6 +55,7 @@
                 x-bind:type="showPasswords ? 'text' : 'password'"
             />
 
+
             <!-- Show or hide both passwords. Kept outside the fields so browser password managers cannot cover it. -->
             <div class="-mt-3 flex justify-end">
                 <button

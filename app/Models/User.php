@@ -25,6 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $name
  * @property string $email
  * @property bool $is_admin
+ * @property bool $is_blocked
  * @property bool $notify_new_photos
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -49,6 +50,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     protected $attributes = [
         'is_admin' => false,
+        'is_blocked' => false,
         'notify_new_photos' => false,
     ];
 
@@ -63,6 +65,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'is_blocked' => 'boolean',
             'notify_new_photos' => 'boolean',
         ];
     }

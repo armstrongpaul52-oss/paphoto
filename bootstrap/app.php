@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsNotBlocked;
 use App\Http\Middleware\PromoteApiToken;
 use App\Support\Visitor;
 use Illuminate\Auth\AuthenticationException;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // The consent choice is written by the browser, so the server reads it as plain text.
         $middleware->encryptCookies(except: [Visitor::CONSENT_COOKIE]);
         $middleware->api(prepend: [PromoteApiToken::class]);
+        $middleware->appendToGroup('web', EnsureUserIsNotBlocked::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Tell API clients whether a token arrived at all, to tell a stripped header from a bad token.

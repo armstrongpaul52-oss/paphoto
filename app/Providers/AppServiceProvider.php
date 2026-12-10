@@ -5,8 +5,12 @@ namespace App\Providers;
 use App\Models\Gallery;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\View\View as ViewContract;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +18,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthorization();
+        $this->configureBlockedAccounts();
         $this->configureMediaDisk();
         $this->configureViews();
     }
@@ -61,11 +69,25 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Only administrators can manage galleries, images and notifications.
+     * Only unblocked administrators can manage the admin area.
      */
     protected function configureAuthorization(): void
     {
-        Gate::define('access-admin', fn (User $user): bool => $user->is_admin);
+        Gate::define('access-admin', fn (User $user): bool => $user->is_admin && ! $user->is_blocked);
+    }
+
+    /**
+     * Keep blocked accounts out of authentication lookups and passkey logins.
+     */
+    protected function configureBlockedAccounts(): void
+    {
+        Auth::provider('blocked-eloquent', function (Application $app, array $config): EloquentUserProvider {
+            return (new EloquentUserProvider($app['hash'], $config['model']))
+                ->withQuery(static fn (Builder $query) => $query->where('is_blocked', false));
+        });
+
+        Passkeys::authorizeLoginUsing(static fn (Request $request, PasskeyUser $user, Passkey $passkey): bool => $user instanceof User && ! $user->is_blocked
+        );
     }
 
     /**
