@@ -3,6 +3,19 @@ import './protect-images';
 
 let turnstileScriptPromise;
 
+function dispatchTurnstileToken(widget, token) {
+    widget.dispatchEvent(new CustomEvent('turnstile-token', { bubbles: true, detail: token }));
+}
+
+function turnstileOptions(widget) {
+    return {
+        sitekey: widget.dataset.turnstileSitekey,
+        callback: (token) => dispatchTurnstileToken(widget, token),
+        'expired-callback': () => dispatchTurnstileToken(widget, ''),
+        'error-callback': () => dispatchTurnstileToken(widget, ''),
+    };
+}
+
 function renderTurnstileWidget() {
     const widget = document.querySelector('[data-turnstile-sitekey]');
 
@@ -11,9 +24,7 @@ function renderTurnstileWidget() {
     }
 
     if (window.turnstile) {
-        widget.dataset.turnstileWidgetId = window.turnstile.render(widget, {
-            sitekey: widget.dataset.turnstileSitekey,
-        });
+        widget.dataset.turnstileWidgetId = window.turnstile.render(widget, turnstileOptions(widget));
 
         return;
     }
@@ -38,9 +49,7 @@ function renderTurnstileWidget() {
                 return;
             }
 
-            widget.dataset.turnstileWidgetId = turnstile.render(widget, {
-                sitekey: widget.dataset.turnstileSitekey,
-            });
+            widget.dataset.turnstileWidgetId = turnstile.render(widget, turnstileOptions(widget));
         })
         .catch(() => {
             turnstileScriptPromise = undefined;

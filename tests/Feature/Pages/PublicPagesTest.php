@@ -3,6 +3,8 @@
 use App\Models\Gallery;
 use App\Models\User;
 use App\Notifications\ContactMessageReceived;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -122,7 +124,28 @@ test('the public pages never mention exhibitions or fine art', function () {
     }
 });
 
-test('a visitor can send a message that notifies the administrators', function () {
+test('the contact page renders a Turnstile widget when bot protection is configured', function () {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+
+    $this->get(route('contact'))
+        ->assertOk()
+        ->assertSee('data-turnstile-sitekey="test-site-key"', false)
+        ->assertSee('wire:ignore', false)
+        ->assertDontSee('test-secret-key');
+});
+
+test('a visitor can send a message after Cloudflare verifies the challenge', function () {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
+    ]);
     Notification::fake();
 
     $admin = User::factory()->admin()->create();
@@ -132,16 +155,25 @@ test('a visitor can send a message that notifies the administrators', function (
         ->set('name', 'Alex Visitor')
         ->set('email', 'alex@example.com')
         ->set('message', 'I would love to know more about this shoot.')
+        ->set('turnstileResponse', 'valid-turnstile-token')
         ->call('send')
         ->assertHasNoErrors()
         ->assertSet('sent', true)
-        ->assertSet('message', '');
+        ->assertSet('message', '')
+        ->assertSet('turnstileResponse', '')
+        ->assertDispatched('turnstile-reset');
 
     Notification::assertSentTo($admin, ContactMessageReceived::class, fn (ContactMessageReceived $notification) => $notification->senderEmail === 'alex@example.com');
     Notification::assertNotSentTo($member, ContactMessageReceived::class);
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+        && $request->isForm()
+        && $request->data()['secret'] === 'test-secret-key'
+        && $request->data()['response'] === 'valid-turnstile-token');
 });
 
 test('a contact message needs a name, a valid email address and a message', function () {
+    Http::preventStrayRequests();
     Notification::fake();
 
     Livewire::test('pages::contact')
@@ -149,12 +181,104 @@ test('a contact message needs a name, a valid email address and a message', func
         ->set('email', 'not-an-email')
         ->set('message', 'short')
         ->call('send')
-        ->assertHasErrors(['name', 'email', 'message']);
+        ->assertHasErrors(['name', 'email', 'message', 'turnstileResponse'])
+        ->assertSee('Please complete the bot challenge.')
+        ->assertDispatched('turnstile-reset');
 
     Notification::assertNothingSent();
 });
 
+test('contact messages are rejected when Cloudflare does not verify the challenge', function () {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+            'success' => false,
+            'error-codes' => ['invalid-input-response'],
+        ]),
+    ]);
+    Notification::fake();
+
+    Livewire::test('pages::contact')
+        ->set('name', 'Alex Visitor')
+        ->set('email', 'alex@example.com')
+        ->set('message', 'I would love to know more about this shoot.')
+        ->set('turnstileResponse', 'invalid-turnstile-token')
+        ->call('send')
+        ->assertHasErrors('turnstileResponse')
+        ->assertSee('The bot challenge could not be verified. Please try again.')
+        ->assertSet('sent', false)
+        ->assertDispatched('turnstile-reset');
+
+    Notification::assertNothingSent();
+});
+
+test('contact messages are rejected when Cloudflare cannot be reached', function () {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::failedConnection(),
+    ]);
+    Notification::fake();
+
+    Livewire::test('pages::contact')
+        ->set('name', 'Alex Visitor')
+        ->set('email', 'alex@example.com')
+        ->set('message', 'I would love to know more about this shoot.')
+        ->set('turnstileResponse', 'valid-turnstile-token')
+        ->call('send')
+        ->assertHasErrors('turnstileResponse')
+        ->assertSet('sent', false)
+        ->assertDispatched('turnstile-reset');
+
+    Notification::assertNothingSent();
+});
+
+test('contact messages are rejected and the widget is hidden when either Turnstile key is missing', function (string $missingKey) {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+    config()->set($missingKey, null);
+    Http::preventStrayRequests();
+    Notification::fake();
+
+    $this->get(route('contact'))
+        ->assertOk()
+        ->assertSee('Contact is temporarily unavailable because bot protection is not configured.')
+        ->assertDontSee('data-turnstile-sitekey', false);
+
+    Livewire::test('pages::contact')
+        ->set('name', 'Alex Visitor')
+        ->set('email', 'alex@example.com')
+        ->set('message', 'I would love to know more about this shoot.')
+        ->set('turnstileResponse', 'forged-turnstile-token')
+        ->call('send')
+        ->assertHasErrors('turnstileResponse')
+        ->assertSet('sent', false)
+        ->assertDispatched('turnstile-reset');
+
+    Notification::assertNothingSent();
+})->with([
+    'missing site key' => 'services.turnstile.site_key',
+    'missing secret key' => 'services.turnstile.secret_key',
+]);
+
 test('messages from bots that fill in the hidden field are discarded', function () {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
+    ]);
     Notification::fake();
 
     User::factory()->admin()->create();
@@ -164,13 +288,24 @@ test('messages from bots that fill in the hidden field are discarded', function 
         ->set('email', 'bot@example.com')
         ->set('message', 'Buy my cheap watches right now please.')
         ->set('website', 'https://spam.example.com')
+        ->set('turnstileResponse', 'valid-turnstile-token')
         ->call('send')
-        ->assertSet('sent', true);
+        ->assertSet('sent', true)
+        ->assertSet('turnstileResponse', '')
+        ->assertDispatched('turnstile-reset');
 
     Notification::assertNothingSent();
 });
 
 test('contact messages are limited per visitor', function () {
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true]),
+    ]);
     Notification::fake();
 
     User::factory()->admin()->create();
@@ -182,12 +317,14 @@ test('contact messages are limited per visitor', function () {
             ->set('name', 'Alex Visitor')
             ->set('email', 'alex@example.com')
             ->set('message', "Message number {$attempt} for the photographer.")
+            ->set('turnstileResponse', "valid-turnstile-token-{$attempt}")
             ->call('send')
             ->assertHasNoErrors();
     }
 
     $component
         ->set('message', 'One message too many for this hour.')
+        ->set('turnstileResponse', 'valid-turnstile-token-six')
         ->call('send')
         ->assertHasErrors('message');
 });
